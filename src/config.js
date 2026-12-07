@@ -25,6 +25,16 @@ export function loadConfig(env) {
   } catch { /* ниже */ }
   if (!dbOk) problems.push('DATABASE_URL: postgres:// URL required');
 
+  // Ключ модели необязателен: без него сервис работает, импорт выключен.
+  const apiKeyRaw = env.ANTHROPIC_API_KEY;
+  let anthropicApiKey = null;
+  if (apiKeyRaw !== undefined && apiKeyRaw !== '') {
+    if (/^[\x21-\x7e]{20,300}$/.test(apiKeyRaw)) anthropicApiKey = apiKeyRaw;
+    else problems.push('ANTHROPIC_API_KEY: malformed');
+  }
+  const extractModel = env.EXTRACT_MODEL === undefined || env.EXTRACT_MODEL === '' ? 'claude-sonnet-5-5' : env.EXTRACT_MODEL;
+  if (!/^[a-z0-9][a-z0-9.-]{2,63}$/.test(extractModel)) problems.push('EXTRACT_MODEL: malformed');
+
   if (problems.length > 0) throw new ConfigError(problems);
-  return Object.freeze({ port, databaseUrl });
+  return Object.freeze({ port, databaseUrl, anthropicApiKey, extractModel });
 }
