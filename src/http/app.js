@@ -92,7 +92,14 @@ export function createApp({ health, adminApi = null, adminStatic = null, ranking
       if (file) {
         if (!read) return send(res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed\n', { Allow: 'GET, HEAD' });
         const cache = path.startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : file.type.startsWith('text/html') ? 'no-cache' : 'public, max-age=300';
-        return send(res, 200, file.type, file.body, { 'Cache-Control': cache });
+        // Абсолютные адреса для превью в мессенджерах: подставляется адрес, по которому пришёл запрос.
+        let body = file.body;
+        if (file.type.startsWith('text/html')) {
+          const host = String(req.headers.host ?? '');
+          const origin = /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i.test(host) ? `https://${host}` : '';
+          body = body.toString('utf8').replaceAll('__ORIGIN__', origin);
+        }
+        return send(res, 200, file.type, body, { 'Cache-Control': cache });
       }
     } else if (path === '/') {
       if (!read) return send(res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed\n', { Allow: 'GET, HEAD' });

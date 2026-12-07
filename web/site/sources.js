@@ -1,0 +1,46 @@
+// Страница источников: все списки из текущих снимков обоих разделов. В DOM попадает только textContent.
+
+const lang = document.documentElement.lang === 'en' ? 'en' : 'ru';
+const YEAR = 2026;
+const T = lang === 'ru'
+  ? { cats: { series: 'Сериалы', film: 'Фильмы' }, th: ['Издание', 'Список', 'Позиций', 'Тип', 'В зачёте'], ranked: 'с местами', unranked: 'без мест', yes: 'да', no: 'нет, учтён редакционный список',
+      none: 'Списков пока нет.', error: 'Не удалось загрузить список источников. Обновите страницу.', total: (l, p) => `Списков: ${l}, изданий: ${p}.` }
+  : { cats: { series: 'TV shows', film: 'Films' }, th: ['Publication', 'List', 'Entries', 'Type', 'Counted'], ranked: 'ranked', unranked: 'unranked', yes: 'yes', no: 'no, the editorial list is counted',
+      none: 'No lists yet.', error: 'Could not load the sources. Reload the page.', total: (l, p) => `${l} lists from ${p} publications.` };
+
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) el.setAttribute(k, String(v));
+  for (const c of children.flat(Infinity)) if (c !== null && c !== undefined) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return el;
+}
+const safeUrl = (u) => { try { const x = new URL(u); return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : null; } catch { return null; } };
+
+async function get(cat) {
+  const res = await fetch(`/api/rankings/${YEAR}/${cat}`, { headers: { accept: 'application/json' } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(String(res.status));
+  return res.json();
+}
+
+function section(cat, data) {
+  const head = h('h2', {}, `${T.cats[cat]} ${YEAR}`);
+  if (!data || data.sources.length === 0) return [head, h('p', { class: 'muted' }, T.none)];
+  const rows = data.sources.flatMap((s) => s.lists.map((l) => {
+    const href = safeUrl(l.url);
+    return h('tr', {},
+      h('td', {}, s.name),
+      h('td', {}, href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, l.title) : l.title, l.author ? h('span', { class: 'muted' }, ` · ${l.author}`) : null),
+      h('td', {}, l.size), h('td', {}, l.rank_type === 'unranked' ? T.unranked : T.ranked), h('td', {}, l.counted ? T.yes : T.no));
+  }));
+  return [head, h('p', { class: 'muted' }, T.total(data.lists, data.groups)),
+    h('div', { class: 'table-scroll' }, h('table', { class: 'sources-table' }, h('thead', {}, h('tr', {}, T.th.map((x) => h('th', {}, x)))), h('tbody', {}, rows)))];
+}
+
+const app = document.getElementById('sources-app');
+try {
+  const [series, film] = await Promise.all([get('series'), get('film')]);
+  app.replaceChildren(...section('series', series), ...section('film', film));
+} catch {
+  app.replaceChildren(h('p', {}, T.error));
+}

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Streamingverse Score methodology</title>
+<meta name="description" content="How the aggregate of year-end lists is calculated: points per placement, whose vote counts, and how errors are corrected.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Streamingverse Score">
+<meta property="og:title" content="Streamingverse Score methodology">
+<meta property="og:description" content="How the aggregate of year-end lists is calculated: points per placement, whose vote counts, and how errors are corrected.">
+<meta property="og:url" content="__ORIGIN__/en/methodology/">
+<meta property="og:image" content="__ORIGIN__/og-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="ru" href="/methodology/">
+<link rel="alternate" hreflang="en" href="/en/methodology/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/site.css?v=9">
+</head>
+<body>
+<header class="top"><div class="shell top-inner">
+<a class="brand" href="/en/" aria-label="Streamingverse Score"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>streamingverse<span class="brand-score">/score</span></span></a>
+<nav class="sections" aria-label="Section"><a href="/en/">TV shows</a><a href="/en/?c=film">Films</a></nav>
+<div class="top-links"><a href="/en/methodology/" aria-current="page">Methodology</a><a href="/en/sources/">Sources</a><a href="https://t.me/streamingverse" rel="noopener">Telegram</a><a class="lang" hreflang="ru" href="/methodology/">RU</a></div>
+</div></header>
+<main class="shell"><div class="prose">
+<h1>Methodology</h1>
+<p class="lede">Version 1.0, fixed on 7 December 2026, before any real lists were counted. Rules change only with a new version noted on this page.</p>
+
+<h2>What is counted</h2>
+<p>Year-end lists from publications and critics. Only primary lists count. Other aggregates are not included.</p>
+
+<h2>Points per placement</h2>
+<div class="table-scroll"><table class="points">
+<tr><th scope="row">Place</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11–25</th><th>26+</th></tr>
+<tr><th scope="row">Points</th><td>10</td><td>7</td><td>5</td><td>4</td><td>3</td><td>2.5</td><td>2</td><td>1.5</td><td>1.25</td><td>1</td><td>0.5</td><td>0</td></tr>
+</table></div>
+<ul>
+<li>First place is worth the same in a list of any length.</li>
+<li>One list hands out between 37.25 points (a top 10) and 44.75 (a top 25 or longer). A long list weighs at most 20% more than a top 10.</li>
+<li>Places below 25 earn no points but stay on the title's card.</li>
+<li>In a tie, each title gets the average of the tied places. Two second places get (7 + 5) / 2 = 6 each, and the next title counts as fourth.</li>
+<li>In an unranked list all entries split the points evenly: each title in an unordered top 10 gets 3.725. An alphabetical list is treated as unranked.</li>
+<li>Honorable mentions earn no points and are shown with a separate mark.</li>
+</ul>
+
+<h2>Whose vote counts</h2>
+<p>A publication has one vote, however many lists it publishes.</p>
+<div class="table-scroll"><table>
+<tr><th>Case</th><th>What counts</th></tr>
+<tr><td>The publication has an editorial list</td><td>Only that list</td></tr>
+<tr><td>Only individual staff lists exist</td><td>Averaged into one vote; a title missing from a list counts as zero</td></tr>
+<tr><td>Independent critic</td><td>One vote</td></tr>
+<tr><td>The same list on several sites</td><td>Counted once</td></tr>
+</table></div>
+<p>There are no prestige weights: every counted publication has an equal vote, and selection happens at the door.</p>
+
+<h2>Tie-breaking</h2>
+<p>Points first, then the number of publications, then the number of first places. Titles that are still equal share a rank and the next rank is skipped: two thirds are followed by a fifth.</p>
+
+<h2>Shows and seasons</h2>
+<ul>
+<li>Votes are combined at the show level; the season a publication named is shown in the expanded row.</li>
+<li>The ranking year belongs to the list, not to the premiere: a show running since 2020 can appear in the 2026 ranking.</li>
+<li>The non-English filter uses the original language. Ranks are not recalculated when filtering.</li>
+</ul>
+
+<h2>How much to trust the ranks</h2>
+<div class="table-scroll"><table>
+<tr><th>Publications counted</th><th>Status</th></tr>
+<tr><td>fewer than 10</td><td>early sample, ranks mean little</td></tr>
+<tr><td>10–29</td><td>preliminary ranking</td></tr>
+<tr><td>30–59</td><td>the top is stable, the middle still moves</td></tr>
+<tr><td>60 or more</td><td>broad sample</td></tr>
+</table></div>
+<p>The thresholds are editorial, not statistical.</p>
+
+<h2>Other scoring methods</h2>
+<p>Two more rankings are calculated on the same sample and can be selected above the table. “By list count” gives one point for appearing on a main list. The Damn Fine TV formula gives N + 1 − rank on a ranked list, (N + 1) / 2 on an unranked list and 0.5 for a mention, where N is the list length.</p>
+
+<h2>Where the data comes from</h2>
+<p>Each list is parsed from its original page and counted only after a manual check. Posters and title details come from TMDB. Every counted list is linked on the <a href="/en/sources/">Sources</a> page.</p>
+
+<h2 id="corrections">Corrections</h2>
+<p>If a placement or title was carried over incorrectly, or a list was counted twice or missed, write to <a href="https://t.me/streamingverse" rel="noopener">@streamingverse</a>. After a fix the ranking is recalculated in full, and significant corrections are logged here with a date.</p>
+<p class="muted">No corrections so far.</p>
+</div></main>
+<div class="shell"><footer class="footer footer-slim">
+<p><a href="/en/methodology/">Methodology</a> <a href="/en/sources/">Sources</a> <a href="https://t.me/streamingverse" rel="noopener">Telegram</a></p>
+<p>A non-commercial project by @streamingverse. <span lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></p>
+</footer>
+</div>
+</body>
+</html>

@@ -9,14 +9,14 @@ const CATS = ['first', 'top', 'mid', 'low', 'unranked', 'hm'];
 
 const RU = {
   skip: 'К рейтингу', series: 'Сериалы', film: 'Фильмы', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
-  h1: { series: 'Сериалы года', film: 'Фильмы года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.', updated: (d) => `Обновлено ${d}.`,
+  h1: { series: 'Сериалы года', film: 'Фильмы года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.', updated: (d) => `Обновлено ${d}.`, methodology: 'Методика', sourcesPage: 'Источники', season: (n) => `${n}-й сезон`, since: (y) => `с ${y}`,
   lists: (n) => plural(n, 'список', 'списка', 'списков'), publications: (n) => plural(n, 'издание', 'издания', 'изданий'), titles: (n) => plural(n, 'тайтл', 'тайтла', 'тайтлов'),
   sourceJump: 'источники',
   notice: { forming: 'Выборка пока мала: до 10 изданий места мало что значат.', preliminary: 'Рейтинг предварительный: списков ещё немного, места будут меняться.', growing: 'Выборка растёт: верх рейтинга уже устойчив, середина ещё подвижна.' },
   method: 'Методика', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'По числу списков', 'dftv-2026': 'Формула Damn Fine TV' },
   slice: 'Срез', s: { all: 'Все', foreign: 'Неанглоязычные', anime: 'Аниме', doc: 'Документальные' },
   searchLabel: 'Поиск', searchPh: { series: 'Название сериала', film: 'Название фильма' },
-  ranking: 'Рейтинг', results: (a, b) => (a === b ? `В рейтинге ${plural(b, 'тайтл', 'тайтла', 'тайтлов')}` : `Показано ${a} из ${b}`), legend: 'Как издание оценило тайтл',
+  ranking: 'Рейтинг', results: (a, b) => `Показано ${a} из ${b}`, legend: 'Как издание оценило тайтл',
   labels: ['1-е место', '2–3-е', '4–10-е', '11-е и ниже', 'список без мест', 'упоминание'],
   colTitle: 'Тайтл', colVotes: 'Издания', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Списки', 'dftv-2026': 'DFTV' },
   unit: { 'streamingverse-v1.0': 'очки', 'mentions-v1': 'списков', 'dftv-2026': 'очки' },
@@ -26,7 +26,7 @@ const RU = {
   pos: { hm: 'Упоминание', un: (of) => `Без мест, ${of} поз.`, rank: (r, of) => `${r}-е из ${of}`, tie: (a, b, of) => `${a}–${b}-е из ${of}` },
   mentionsTitle: 'Только в упоминаниях', mentionsSub: 'Не входят в основной рейтинг.',
   sourcesTitle: 'Чьи списки учтены', ranked: (n) => `${n} с местами`, unranked: (n) => `${n} без мест`, notCounted: 'в зачёт идёт редакционный список',
-  methodHeading: 'Как устроен рейтинг',
+  methodHeading: 'Как устроен рейтинг', correctionsLink: 'Сообщить об ошибке',
   methodText: 'Score суммирует очки за места в списках: первое даёт 10, десятое 1, места с 11-го по 25-е по 0,5. Список без мест делит те же очки поровну. У издания один голос, сколько бы списков оно ни выпустило. Почётные упоминания очков не добавляют; тайтлы только с упоминаниями вынесены отдельно. При равном результате место общее.',
   altText: 'По числу списков: количество изданий, включивших тайтл в основной список. Damn Fine TV: N + 1 − r для списков с местами, (N + 1) / 2 для списков без мест и 0,5 за упоминание.',
   footerText: 'Некоммерческий проект @streamingverse.',
@@ -40,14 +40,14 @@ const RU = {
 };
 const EN = {
   skip: 'Skip to ranking', series: 'TV shows', film: 'Films', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
-  h1: { series: 'TV shows of the year', film: 'Films of the year' }, subtitle: 'An aggregate of critics’ year-end lists.', updated: (d) => `Updated ${d}.`,
+  h1: { series: 'TV shows of the year', film: 'Films of the year' }, subtitle: 'An aggregate of critics’ year-end lists.', updated: (d) => `Updated ${d}.`, methodology: 'Methodology', sourcesPage: 'Sources', season: (n) => `Season ${n}`, since: (y) => `since ${y}`,
   lists: (n) => `${n} ${n === 1 ? 'list' : 'lists'}`, publications: (n) => `${n} ${n === 1 ? 'publication' : 'publications'}`, titles: (n) => `${n} ${n === 1 ? 'title' : 'titles'}`,
   sourceJump: 'sources',
   notice: { forming: 'Early sample: rankings are unstable with fewer than 10 publications.', preliminary: 'Preliminary ranking: there are few lists yet and places will move.', growing: 'The sample is growing: the top is stable, the middle still moves.' },
   method: 'Scoring method', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'By list count', 'dftv-2026': 'Damn Fine TV formula' },
   slice: 'Filter', s: { all: 'All', foreign: 'Non-English', anime: 'Anime', doc: 'Documentaries' },
   searchLabel: 'Search', searchPh: { series: 'Search TV shows', film: 'Search films' },
-  ranking: 'Ranking', results: (a, b) => (a === b ? `${b} ${b === 1 ? 'title' : 'titles'} ranked` : `Showing ${a} of ${b}`), legend: 'How a publication rated the title',
+  ranking: 'Ranking', results: (a, b) => `Showing ${a} of ${b}`, legend: 'How a publication rated the title',
   labels: ['1st place', '2nd–3rd', '4th–10th', '11th and below', 'unranked list', 'mention'],
   colTitle: 'Title', colVotes: 'Publications', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Lists', 'dftv-2026': 'DFTV' },
   unit: { 'streamingverse-v1.0': 'pts', 'mentions-v1': 'lists', 'dftv-2026': 'pts' },
@@ -57,7 +57,7 @@ const EN = {
   pos: { hm: 'Honorable mention', un: (of) => `Unranked, ${of} titles`, rank: (r, of) => `#${r} of ${of}`, tie: (a, b, of) => `#${a}–${b} of ${of}` },
   mentionsTitle: 'Honorable mentions only', mentionsSub: 'Excluded from the main ranking.',
   sourcesTitle: 'Included publications', ranked: (n) => `${n} ranked`, unranked: (n) => `${n} unranked`, notCounted: "the outlet's editorial list is the one counted",
-  methodHeading: 'How the ranking works',
+  methodHeading: 'How the ranking works', correctionsLink: 'Report an error',
   methodText: 'Score sums points for list placements: first earns 10, tenth earns 1, places 11 to 25 earn 0.5 each. An unranked list splits the same points evenly. A publication has one vote, however many lists it publishes. Honorable mentions add no points; mention-only titles are listed separately. Equal results share a rank.',
   altText: 'By list count: the number of publications that put the title on their main list. Damn Fine TV: N + 1 − r for ranked lists, (N + 1) / 2 for unranked lists and 0.5 for an honorable mention.',
   footerText: 'A non-commercial project by @streamingverse.',
@@ -164,6 +164,8 @@ function setSection(cat) {
   load();
 }
 
+const pre = lang === 'ru' ? '' : '/en';
+
 function frame() {
   const brand = () => [h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')), h('span', {}, 'streamingverse', h('span', { class: 'brand-score' }, '/score'))];
   const sec = (cat) => {
@@ -184,6 +186,7 @@ function frame() {
       h('a', { class: 'brand', href: lang === 'ru' ? '/' : '/en/', 'aria-label': 'Streamingverse Score' }, brand()),
       h('nav', { class: 'sections', 'aria-label': T.section }, sec('series'), sec('film')),
       h('div', { class: 'top-links' },
+        h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage),
         h('a', { class: 'channel', href: 'https://t.me/streamingverse', rel: 'noopener', 'aria-label': 'Telegram @streamingverse' }, 'Telegram'),
         langLink))),
     h('main', { class: 'shell' },
@@ -192,10 +195,11 @@ function frame() {
       content,
       mentions, sources,
       h('footer', { class: 'footer' },
-        h('div', {}, h('h2', {}, T.methodHeading), h('p', {}, T.methodText), h('p', {}, T.altText)),
+        h('div', {}, h('h2', {}, T.methodHeading), h('p', {}, T.methodText),
+          h('p', { class: 'footer-links' }, h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage), h('a', { href: `${pre}/methodology/#corrections` }, T.correctionsLink))),
         h('div', {}, h('a', { class: 'brand', href: 'https://t.me/streamingverse', rel: 'noopener' }, h('span', {}, 'streamingverse', h('span', { class: 'brand-score' }, '/score'))),
           h('p', {}, T.footerText), h('p', { lang: 'en' }, 'This product uses the TMDB API but is not endorsed or certified by TMDB.'),
-          h('p', {}, h('a', { href: 'https://www.themoviedb.org/', target: '_blank', rel: 'noopener noreferrer' }, 'themoviedb.org'))))),
+          h('a', { href: 'https://www.themoviedb.org/', target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'TMDB' }, h('img', { class: 'tmdb-logo', src: '/tmdb.svg', alt: 'TMDB', height: 12, onerror: (e) => e.target.replaceWith('themoviedb.org') }))))),
     toastEl);
 }
 
@@ -230,7 +234,9 @@ function row(r, { tied = false, mention = false, index = 0 } = {}) {
   const unit = T.unit[state.method];
   const original = w.title_original && w.title_original !== w.title ? w.title_original : null;
   const ruTitle = lang === 'ru' && w.language && w.language !== 'en' && w.title_ru && w.title_ru !== w.title && w.title_ru !== original ? w.title_ru : null;
-  const meta = [original, ruTitle, w.year, w.countries?.length ? w.countries.join(', ') : null].filter(Boolean).join(' · ');
+  const seasons = [...new Set(r.votes.map((v) => v.season).filter((x) => Number.isInteger(x) && x > 1))].sort((a, b) => a - b);
+  const when = seasons.length === 1 ? T.season(seasons[0]) : w.year && w.year < YEAR && w.kind === 'series' ? T.since(w.year) : w.year;
+  const meta = [original, ruTitle, when, w.countries?.length ? w.countries.join(', ') : null].filter(Boolean).join(' · ');
   const detail = h('div', { class: 'detail', id: `detail-${id}`, hidden: !isOpen }, isOpen ? details(r) : null);
   const placeholder = () => h('span', { class: 'poster missing', 'aria-hidden': 'true' });
   const poster = w.poster
@@ -286,7 +292,7 @@ function head(data) {
   const cell = (label) => { const [n, ...words] = label.split(' '); return h('span', {}, h('strong', {}, n), ` ${words.join(' ')}`); };
   counts.replaceChildren(cell(T.lists(data.lists)), cell(T.publications(data.groups)), cell(T.titles(data.rows.length)), h('a', { href: '#sources' }, T.sourceJump));
   const when = new Date(data.generated_at).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  subtitle.textContent = [T.subtitle, T.updated(when), T.notice[data.maturity]].filter(Boolean).join(' ');
+  subtitle.textContent = `${T.subtitle} ${T.updated(when)}`;
 }
 
 function draw() {
@@ -296,7 +302,7 @@ function draw() {
   const scored = data.rows.filter((r) => r.score > 0);
   const hmOnly = data.rows.filter((r) => r.score === 0);
   const visible = scored.filter((r) => matches(r.work));
-  results.textContent = T.results(visible.length, scored.length);
+  results.textContent = visible.length === scored.length ? T.notice[data.maturity] ?? '' : T.results(visible.length, scored.length);
 
   if (visible.length === 0) content.replaceChildren(status('empty'));
   else {
