@@ -197,7 +197,7 @@ function frame() {
           h('p', { class: 'footer-links' }, h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage), h('a', { href: `${pre}/methodology/#corrections` }, T.correctionsLink))),
         h('div', {}, h('a', { class: 'brand', href: 'https://t.me/streamingverse', rel: 'noopener' }, h('span', {}, 'streamingverse', h('span', { class: 'brand-score' }, '/score'))),
           h('p', {}, T.footerText), h('p', { lang: 'en' }, 'This product uses the TMDB API but is not endorsed or certified by TMDB.'),
-          h('a', { href: 'https://www.themoviedb.org/', target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'TMDB' }, h('img', { class: 'tmdb-logo', src: '/tmdb.svg', alt: 'TMDB', height: 12, onerror: (e) => e.target.replaceWith('themoviedb.org') }))))),
+          h('a', { href: 'https://www.themoviedb.org/', target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'TMDB' }, h('img', { class: 'tmdb-logo', src: '/tmdb.svg', alt: 'TMDB', width: 42, height: 30, onerror: (e) => e.target.replaceWith('themoviedb.org') }))))),
     toastEl);
 }
 

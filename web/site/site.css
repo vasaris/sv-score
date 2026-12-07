@@ -214,7 +214,7 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
 .footer-slim { display: block; }
 .footer-slim a { margin-right: 14px; }
 .footer-links { display: flex; gap: 14px; margin-top: 8px; }
-.tmdb-logo { display: block; height: 12px; width: auto; margin-top: 8px; }
+.tmdb-logo { display: block; height: 30px; width: auto; margin-top: 10px; }
 @media (max-width: 700px) {
   .top-links a:not(.lang) { display: none; }
 }
