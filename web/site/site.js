@@ -24,7 +24,7 @@ const RU = {
   votesHead: (n) => `Голоса изданий · ${n}`, copy: 'Скопировать ссылку', copied: 'Ссылка скопирована', copyPrompt: 'Скопируйте ссылку',
   th: ['Издание', 'Позиция', 'Сезон', 'Очки'],
   pos: { hm: 'Упоминание', un: (of) => `Без мест, ${of} поз.`, rank: (r, of) => `${r}-е из ${of}`, tie: (a, b, of) => `${a}–${b}-е из ${of}` },
-  mentionsTitle: 'Только в упоминаниях', mentionsSub: 'Не входят в основной рейтинг.',
+  mentionsTitle: 'Без очков', mentionsSub: 'Места ниже 25-го и почётные упоминания. В основной рейтинг не входят.',
   sourcesTitle: 'Чьи списки учтены', ranked: (n) => `${n} с местами`, unranked: (n) => `${n} без мест`, notCounted: 'в зачёт идёт редакционный список',
   methodHeading: 'Как устроен рейтинг', correctionsLink: 'Сообщить об ошибке',
   methodText: 'Score суммирует очки за места в списках: первое даёт 10, десятое 1, места с 11-го по 25-е по 0,5. Список без мест делит те же очки поровну. У издания один голос, сколько бы списков оно ни выпустило. Почётные упоминания очков не добавляют; тайтлы только с упоминаниями вынесены отдельно. При равном результате место общее.',
@@ -54,7 +54,7 @@ const EN = {
   votesHead: (n) => `Publication votes · ${n}`, copy: 'Copy link', copied: 'Link copied', copyPrompt: 'Copy this link',
   th: ['Publication', 'Placement', 'Season', 'Points'],
   pos: { hm: 'Honorable mention', un: (of) => `Unranked, ${of} titles`, rank: (r, of) => `#${r} of ${of}`, tie: (a, b, of) => `#${a}–${b} of ${of}` },
-  mentionsTitle: 'Honorable mentions only', mentionsSub: 'Excluded from the main ranking.',
+  mentionsTitle: 'No points', mentionsSub: 'Placements below 25th and honorable mentions. Not part of the main ranking.',
   sourcesTitle: 'Included publications', ranked: (n) => `${n} ranked`, unranked: (n) => `${n} unranked`, notCounted: "the outlet's editorial list is the one counted",
   methodHeading: 'How the ranking works', correctionsLink: 'Report an error',
   methodText: 'Score sums points for list placements: first earns 10, tenth earns 1, places 11 to 25 earn 0.5 each. An unranked list splits the same points evenly. A publication has one vote, however many lists it publishes. Honorable mentions add no points; mention-only titles are listed separately. Equal results share a rank.',
@@ -227,7 +227,13 @@ function row(r, { tied = false, mention = false, index = 0 } = {}) {
   const id = idOf(r);
   const w = r.work;
   const isOpen = state.open.has(id);
-  const sorted = [...r.votes].sort((a, b) => CATS.indexOf(catOf(a)) - CATS.indexOf(catOf(b)));
+  // Одна отметка на издание: у издания с несколькими личными списками берётся самое высокое место.
+  const best = new Map();
+  for (const v of r.votes) {
+    const cur = best.get(v.group);
+    if (!cur || CATS.indexOf(catOf(v)) < CATS.indexOf(catOf(cur))) best.set(v.group, v);
+  }
+  const sorted = [...best.values()].sort((a, b) => CATS.indexOf(catOf(a)) - CATS.indexOf(catOf(b)));
   const pubs = new Set(r.votes.map((v) => v.group)).size;
   const unit = T.unit[state.method];
   const original = w.title_original && w.title_original !== w.title ? w.title_original : null;
