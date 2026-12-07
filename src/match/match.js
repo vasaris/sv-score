@@ -14,7 +14,8 @@ const hasCyrillic = (s) => /[Ѐ-ӿ]/.test(s);
 export function inWindow(work, rankingYear) {
   if (!Number.isInteger(rankingYear)) return true;
   if (work.kind === 'series') {
-    if (work.year !== null && work.year > rankingYear) return false;
+    // Карточка без даты премьеры — заготовка в каталоге, а не вышедший сериал.
+    if (work.year === null || work.year > rankingYear) return false;
     return work.in_production || (work.last_year !== null && work.last_year >= rankingYear - 1);
   }
   // Фильм: фестивальная премьера годом-двумя раньше проката — обычное дело.
@@ -60,9 +61,18 @@ export async function matchEntry(entry, list, deps) {
   const candidates = detailed.map((w) => ({ ...w, exact: exact.some((c) => c.tmdb_id === w.tmdb_id), in_window: inWindow(w, list.ranking_year) }));
   if (candidates.length === 0) return { status: 'unmatched', reason: 'no_details', candidates: [] };
 
-  const sure = candidates.filter((c) => c.exact && c.in_window);
+  let sure = candidates.filter((c) => c.exact && c.in_window);
+  // Источник назвал сезон: тёзки, у которых столько сезонов нет, отпадают («Survivor», сезон 50).
+  if (sure.length > 1 && Number.isInteger(entry.season_number) && entry.season_number > 1) {
+    const enough = sure.filter((c) => c.seasons !== null && c.seasons >= entry.season_number);
+    if (enough.length >= 1) sure = enough;
+  }
   if (sure.length === 1) return { status: 'auto', via: 'tmdb', work: sure[0], candidates };
-  return { status: 'ambiguous', reason: sure.length > 1 ? 'several_exact' : exact.length > 0 ? 'out_of_window' : 'no_exact', candidates };
+  // Подсказка модератору (не решение): среди подходящих — самый популярный.
+  const ranked = (sure.length > 0 ? sure : candidates.filter((c) => c.in_window).length > 0 ? candidates.filter((c) => c.in_window) : candidates)
+    .toSorted((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+  return { status: 'ambiguous', reason: sure.length > 1 ? 'several_exact' : exact.length > 0 ? 'out_of_window' : 'no_exact',
+    suggested: ranked[0]?.tmdb_id ?? null, candidates };
 }
 
 /** Сопоставить все позиции черновика. Ошибка TMDB по одной позиции не валит остальные. */

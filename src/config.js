@@ -43,6 +43,14 @@ export function loadConfig(env) {
     else problems.push('TMDB_TOKEN: malformed (нужен API Read Access Token, не короткий API Key)');
   }
 
+  // Секрет входа в закрытую часть. Без него закрытой части нет (404).
+  const adminRaw = env.ADMIN_SECRET;
+  let adminSecret = null;
+  if (adminRaw !== undefined && adminRaw !== '') {
+    if (/^[\x21-\x7e]{32,200}$/.test(adminRaw)) adminSecret = adminRaw;
+    else problems.push('ADMIN_SECRET: 32..200 printable characters without spaces required');
+  }
+
   if (problems.length > 0) throw new ConfigError(problems);
-  return Object.freeze({ port, databaseUrl, anthropicApiKey, extractModel, tmdbToken });
+  return Object.freeze({ port, databaseUrl, anthropicApiKey, extractModel, tmdbToken, adminSecret });
 }

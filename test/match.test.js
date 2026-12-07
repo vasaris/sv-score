@@ -59,6 +59,7 @@ test('ключ названия и окно рейтинга', () => {
   assert.equal(inWindow(s({ last_year: 2010 }), 2026), false);
   assert.equal(inWindow(s({ last_year: 2010, in_production: true }), 2026), true);
   assert.equal(inWindow(s({ year: 2027, last_year: 2027 }), 2026), false);
+  assert.equal(inWindow(s({ year: null, last_year: null, in_production: true }), 2026), false);
   const f = (year) => ({ kind: 'film', year });
   assert.deepEqual([2023, 2024, 2025, 2026, 2027, null].map((y) => inWindow(f(y), 2026)), [false, true, true, true, false, false]);
 });
@@ -75,6 +76,12 @@ const CATALOG = {
     { id: 7, name: 'War', first: 2026, last: 2026 },
     { id: 8, name: 'War', first: 2025, last: 2026 },
     { id: 9, name: 'Индустрия', original: 'Industry', first: 2020, last: 2026 },
+    { id: 20, name: 'Survivor', first: 2000, last: 2026, seasons: 50, pop: 90 },
+    { id: 21, name: 'Survivor', first: 2021, last: 2026, seasons: 5, pop: 10 },
+    { id: 22, name: 'The Traitors', first: 2023, last: 2026, seasons: 4, pop: 40 },
+    { id: 23, name: 'The Traitors', first: 2022, last: 2026, seasons: 4, pop: 70 },
+    { id: 24, name: 'Lanterns', first: 2026, last: 2026 },
+    { id: 25, name: 'Lanterns', first: null, last: null },
   ],
   movie: [
     { id: 11, name: 'Hope', first: 2026 }, { id: 12, name: 'Hope', first: 2013 }, { id: 13, name: 'Hope', first: 2019 },
@@ -92,7 +99,7 @@ function fakeTmdb(log = []) {
       log.push(`details ${type} ${id}`);
       const r = CATALOG[type].find((x) => x.id === id);
       return { tmdb_type: type, tmdb_id: id, kind: type === 'tv' ? 'series' : 'film', title_original: r.original ?? r.name, title_en: r.name, title_ru: null,
-        year: r.first, last_year: r.last ?? r.first, in_production: false, original_language: 'en', countries: ['US'], is_anime: false, is_documentary: false, poster_path: null };
+        year: r.first, last_year: r.last ?? r.first, in_production: false, seasons: r.seasons ?? 1, popularity: r.pop ?? 1, original_language: 'en', countries: ['US'], is_anime: false, is_documentary: false, poster_path: null };
     },
   };
 }
@@ -119,6 +126,22 @@ test('два точных тёзки в окне — модератору, с к
   assert.equal(m.status, 'ambiguous');
   assert.equal(m.reason, 'several_exact');
   assert.deepEqual(m.candidates.map((c) => c.tmdb_id), [7, 8]);
+});
+
+test('названный сезон отсекает тёзок, у которых столько сезонов нет', async () => {
+  const m = await matchEntry({ raw_title: 'Survivor', season_number: 50 }, series, { tmdb: fakeTmdb() });
+  assert.deepEqual([m.status, m.work.tmdb_id], ['auto', 20]);
+  // Без сезона — модератору, с подсказкой самого популярного.
+  const noSeason = await matchEntry({ raw_title: 'Survivor', season_number: null }, series, { tmdb: fakeTmdb() });
+  assert.deepEqual([noSeason.status, noSeason.suggested], ['ambiguous', 20]);
+  // Сезон подходит обоим — остаётся неоднозначным, подсказка есть, решения нет.
+  const traitors = await matchEntry({ raw_title: 'The Traitors', season_number: 4 }, series, { tmdb: fakeTmdb() });
+  assert.deepEqual([traitors.status, traitors.suggested], ['ambiguous', 23]);
+});
+
+test('заготовка без даты премьеры не считается вышедшей', async () => {
+  const m = await matchEntry({ raw_title: 'Lanterns' }, series, { tmdb: fakeTmdb() });
+  assert.deepEqual([m.status, m.work.tmdb_id], ['auto', 24]);
 });
 
 test('похожее, но не точное название само не подставляется', async () => {

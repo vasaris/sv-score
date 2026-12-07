@@ -2,6 +2,13 @@ import { createServer } from 'node:http';
 import { loadConfig } from './src/config.js';
 import { connect } from './src/db.js';
 import { createApp } from './src/http/app.js';
+import { loadStatic } from './src/http/static.js';
+import { createAdminApi } from './src/admin/routes.js';
+import { createStore } from './src/admin/store.js';
+import { createSessions, createLoginLimiter } from './src/admin/auth.js';
+import { createTmdb } from './src/match/tmdb.js';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 
 let config;
 try {
@@ -18,13 +25,21 @@ async function health() {
   return { ok: true, migrations: row.n };
 }
 
-const server = createServer(createApp({ health }));
-server.requestTimeout = 30_000;
+const root = dirname(fileURLToPath(import.meta.url));
+const tmdb = config.tmdbToken ? createTmdb({ token: config.tmdbToken }) : null;
+const adminApi = createAdminApi({
+  config, sql, tmdb, store: createStore(sql), sessions: createSessions(sql), limiter: createLoginLimiter(),
+});
+const adminStatic = config.adminSecret ? loadStatic(join(root, 'web/admin'), '/admin') : null;
+
+const server = createServer(createApp({ health, adminApi, adminStatic }));
+// Импорт списка ждёт загрузку страницы и ответ модели — запросу нужно до двух с половиной минут.
+server.requestTimeout = 170_000;
 server.headersTimeout = 10_000;
 server.keepAliveTimeout = 5_000;
 
 server.listen(config.port, '0.0.0.0', () => {
-  console.log(`sv-score: listening on ${config.port}`);
+  console.log(`sv-score: listening on ${config.port} (admin ${config.adminSecret ? 'on' : 'off'}, import ${config.anthropicApiKey ? 'on' : 'off'}, tmdb ${tmdb ? 'on' : 'off'})`);
 });
 
 let closing = false;

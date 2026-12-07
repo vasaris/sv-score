@@ -63,6 +63,8 @@ export function createTmdb({ token, fetchImpl = fetch, timeoutMs = 10_000 }) {
       year: yearOf(type === 'tv' ? d.first_air_date : d.release_date),
       last_year: type === 'tv' ? yearOf(d.last_air_date) : yearOf(d.release_date),
       in_production: type === 'tv' ? d.in_production === true : false,
+      seasons: type === 'tv' && Number.isInteger(d.number_of_seasons) ? d.number_of_seasons : null,
+      popularity: typeof d.popularity === 'number' ? d.popularity : 0,
       original_language: d.original_language ?? null,
       countries: countries.filter((c) => typeof c === 'string' && /^[A-Z]{2}$/.test(c)),
       is_anime: genres.has(16) && d.original_language === 'ja',

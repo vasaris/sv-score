@@ -20,7 +20,7 @@ const PLACEHOLDER = `<!doctype html>
 `;
 
 function send(res, status, type, body, extra = {}) {
-  const buf = Buffer.from(body);
+  const buf = Buffer.isBuffer(body) ? body : Buffer.from(body);
   res.writeHead(status, {
     ...SECURITY_HEADERS,
     'Content-Type': type,
@@ -32,9 +32,11 @@ function send(res, status, type, body, extra = {}) {
 }
 
 /**
- * @param {{ health: () => Promise<{ok: boolean, migrations?: number}> }} deps
+ * @param {{ health: () => Promise<{ok: boolean, migrations?: number}>,
+ *           adminApi?: (req, res, path: string, send: Function) => Promise<boolean>,
+ *           adminStatic?: Map<string, { type: string, body: Buffer }> }} deps
  */
-export function createApp({ health }) {
+export function createApp({ health, adminApi = null, adminStatic = null }) {
   return async function app(req, res) {
     let path;
     try {
@@ -49,6 +51,16 @@ export function createApp({ health }) {
       let state;
       try { state = await health(); } catch { state = { ok: false }; }
       return send(res, state.ok ? 200 : 503, 'application/json; charset=utf-8', `${JSON.stringify(state)}\n`);
+    }
+    if (adminApi && path.startsWith('/admin/api/')) {
+      if (await adminApi(req, res, path, send)) return undefined;
+    }
+    if (adminStatic && (path === '/admin' || path.startsWith('/admin/'))) {
+      if (path === '/admin') return send(res, 302, 'text/plain; charset=utf-8', '', { Location: '/admin/' });
+      const file = adminStatic.get(path === '/admin/' ? '/admin/index.html' : path);
+      if (!file) return send(res, 404, 'text/plain; charset=utf-8', 'Not Found\n');
+      if (!read) return send(res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed\n', { Allow: 'GET, HEAD' });
+      return send(res, 200, file.type, file.body, { 'X-Robots-Tag': 'noindex, nofollow' });
     }
     if (path === '/') {
       if (!read) return send(res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed\n', { Allow: 'GET, HEAD' });
