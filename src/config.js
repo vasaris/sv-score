@@ -35,6 +35,14 @@ export function loadConfig(env) {
   const extractModel = env.EXTRACT_MODEL === undefined || env.EXTRACT_MODEL === '' ? 'claude-sonnet-5-5' : env.EXTRACT_MODEL;
   if (!/^[a-z0-9][a-z0-9.-]{2,63}$/.test(extractModel)) problems.push('EXTRACT_MODEL: malformed');
 
+  // Токен TMDB (API Read Access Token) необязателен: без него тайтлы сопоставляются вручную.
+  const tmdbRaw = env.TMDB_TOKEN;
+  let tmdbToken = null;
+  if (tmdbRaw !== undefined && tmdbRaw !== '') {
+    if (/^[A-Za-z0-9._-]{40,600}$/.test(tmdbRaw)) tmdbToken = tmdbRaw;
+    else problems.push('TMDB_TOKEN: malformed (нужен API Read Access Token, не короткий API Key)');
+  }
+
   if (problems.length > 0) throw new ConfigError(problems);
-  return Object.freeze({ port, databaseUrl, anthropicApiKey, extractModel });
+  return Object.freeze({ port, databaseUrl, anthropicApiKey, extractModel, tmdbToken });
 }

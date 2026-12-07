@@ -1,0 +1,172 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createTmdb, TmdbError } from '../src/match/tmdb.js';
+import { matchEntry, matchDraft, titleKey, inWindow } from '../src/match/match.js';
+import { loadConfig, ConfigError } from '../src/config.js';
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+test('клиент TMDB: токен в заголовке, не в адресе; поля ужаты', async () => {
+  const calls = [];
+  const tmdb = createTmdb({ token: 'tok-secret', fetchImpl: async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).includes('/search/tv')) {
+      return json({ results: [{ id: 7, name: 'Industry', original_name: 'Industry', first_air_date: '2020-11-09', original_language: 'en', popularity: 80.5, poster_path: '/p.jpg', overview: 'long text' }] });
+    }
+    return json({ id: 7, name: 'Industry', original_name: 'Industry', first_air_date: '2020-11-09', last_air_date: '2026-03-01', in_production: true,
+      original_language: 'en', origin_country: ['GB', 'US'], genres: [{ id: 18, name: 'Drama' }], poster_path: '/p.jpg',
+      translations: { translations: [{ iso_639_1: 'ru', data: { name: 'Индустрия' } }, { iso_639_1: 'de', data: { name: 'Industry' } }] } });
+  } });
+  const [c] = await tmdb.search('tv', 'Industry');
+  assert.deepEqual(c, { tmdb_type: 'tv', tmdb_id: 7, title: 'Industry', original_title: 'Industry', year: 2020, original_language: 'en', popularity: 80.5, poster_path: '/p.jpg' });
+  const d = await tmdb.details('tv', 7);
+  assert.equal(d.kind, 'series');
+  assert.equal(d.title_ru, 'Индустрия');
+  assert.deepEqual(d.countries, ['GB', 'US']);
+  assert.equal(d.last_year, 2026);
+  assert.equal(d.is_anime, false);
+  for (const call of calls) {
+    assert.doesNotMatch(call.url, /tok-secret/);
+    assert.equal(call.init.headers.Authorization, 'Bearer tok-secret');
+  }
+  assert.match(calls[0].url, /query=Industry/);
+});
+
+test('клиент TMDB: фильм, аниме, документальное, ошибки', async () => {
+  const mk = (handler) => createTmdb({ token: 't', fetchImpl: handler });
+  const film = await mk(async () => json({ id: 3, title: 'Flies', original_title: 'Moscas', release_date: '2026-02-14', original_language: 'es',
+    production_countries: [{ iso_3166_1: 'MX' }, { iso_3166_1: 'xx' }], genres: [{ id: 99 }], poster_path: null })).details('movie', 3);
+  assert.deepEqual([film.kind, film.title_original, film.title_en, film.year, film.is_documentary, film.title_ru], ['film', 'Moscas', 'Flies', 2026, true, null]);
+  assert.deepEqual(film.countries, ['MX']);
+  const anime = await mk(async () => json({ id: 4, name: 'X', original_name: 'X', original_language: 'ja', genres: [{ id: 16 }] })).details('tv', 4);
+  assert.equal(anime.is_anime, true);
+  const code = async (p) => { try { await p; } catch (e) { assert.ok(e instanceof TmdbError); return e.code; } return null; };
+  assert.equal(await code(mk(async () => json({}, 401)).search('tv', 'x')), 'unauthorized');
+  assert.equal(await code(mk(async () => json({}, 429)).search('tv', 'x')), 'retryable');
+  assert.equal(await code(mk(async () => json({}, 404)).details('tv', 1)), 'not_found');
+  assert.equal(await code(mk(async () => { throw new TypeError('fetch failed'); }).search('tv', 'x')), 'network');
+  assert.deepEqual(await mk(async () => json({ results: null })).search('movie', 'x'), []);
+});
+
+test('ключ названия и окно рейтинга', () => {
+  assert.equal(titleKey('Margo’s Got Money Troubles'), titleKey("margo's got  money troubles"));
+  assert.equal(titleKey('Salt & Iron'), titleKey('Salt and Iron'));
+  assert.equal(titleKey('BEEF'), titleKey('Beef'));
+  assert.equal(titleKey('Дюна: Часть третья'), 'дюна часть третья');
+  const s = (o) => ({ kind: 'series', year: 2020, last_year: 2026, in_production: false, ...o });
+  assert.equal(inWindow(s({}), 2026), true);
+  assert.equal(inWindow(s({ last_year: 2025 }), 2026), true);
+  assert.equal(inWindow(s({ last_year: 2010 }), 2026), false);
+  assert.equal(inWindow(s({ last_year: 2010, in_production: true }), 2026), true);
+  assert.equal(inWindow(s({ year: 2027, last_year: 2027 }), 2026), false);
+  const f = (year) => ({ kind: 'film', year });
+  assert.deepEqual([2023, 2024, 2025, 2026, 2027, null].map((y) => inWindow(f(y), 2026)), [false, true, true, true, false, false]);
+});
+
+// Мини-каталог: старый и новый «Scrubs», два «Carrie», однозначный «Widow's Bay», переименованный «Lestat».
+const CATALOG = {
+  tv: [
+    { id: 1, name: "Widow's Bay", first: 2026, last: 2026 },
+    { id: 2, name: 'Scrubs', first: 2001, last: 2010 },
+    { id: 3, name: 'Scrubs', first: 2026, last: 2026 },
+    { id: 4, name: 'Carrie', first: 2026, last: 2026 },
+    { id: 5, name: 'The Carrie Diaries', first: 2013, last: 2014 },
+    { id: 6, name: 'Interview with the Vampire', first: 2022, last: 2026, aka: 'the vampire lestat' },
+    { id: 7, name: 'War', first: 2026, last: 2026 },
+    { id: 8, name: 'War', first: 2025, last: 2026 },
+    { id: 9, name: 'Индустрия', original: 'Industry', first: 2020, last: 2026 },
+  ],
+  movie: [
+    { id: 11, name: 'Hope', first: 2026 }, { id: 12, name: 'Hope', first: 2013 }, { id: 13, name: 'Hope', first: 2019 },
+  ],
+};
+function fakeTmdb(log = []) {
+  return {
+    async search(type, query, language) {
+      log.push(`search ${type} ${query} ${language}`);
+      const q = titleKey(query);
+      return CATALOG[type].filter((r) => titleKey(r.name).includes(q) || q.includes(titleKey(r.name)) || r.aka === q || titleKey(r.original ?? '') === q)
+        .map((r) => ({ tmdb_type: type, tmdb_id: r.id, title: r.name, original_title: r.original ?? r.name, year: r.first, original_language: 'en', popularity: 1, poster_path: null }));
+    },
+    async details(type, id) {
+      log.push(`details ${type} ${id}`);
+      const r = CATALOG[type].find((x) => x.id === id);
+      return { tmdb_type: type, tmdb_id: id, kind: type === 'tv' ? 'series' : 'film', title_original: r.original ?? r.name, title_en: r.name, title_ru: null,
+        year: r.first, last_year: r.last ?? r.first, in_production: false, original_language: 'en', countries: ['US'], is_anime: false, is_documentary: false, poster_path: null };
+    },
+  };
+}
+const series = { category: 'series', ranking_year: 2026 };
+const films = { category: 'film', ranking_year: 2026 };
+
+test('однозначное название сопоставляется само', async () => {
+  const m = await matchEntry({ raw_title: "Widow’s Bay" }, series, { tmdb: fakeTmdb() });
+  assert.equal(m.status, 'auto');
+  assert.equal(m.work.tmdb_id, 1);
+});
+
+test('старый тёзка вне окна не мешает; новый выбирается сам', async () => {
+  const m = await matchEntry({ raw_title: 'Scrubs' }, series, { tmdb: fakeTmdb() });
+  assert.equal(m.status, 'auto');
+  assert.equal(m.work.tmdb_id, 3);
+  const film = await matchEntry({ raw_title: 'Hope' }, films, { tmdb: fakeTmdb() });
+  assert.equal(film.status, 'auto');
+  assert.equal(film.work.tmdb_id, 11);
+});
+
+test('два точных тёзки в окне — модератору, с кандидатами', async () => {
+  const m = await matchEntry({ raw_title: 'War' }, series, { tmdb: fakeTmdb() });
+  assert.equal(m.status, 'ambiguous');
+  assert.equal(m.reason, 'several_exact');
+  assert.deepEqual(m.candidates.map((c) => c.tmdb_id), [7, 8]);
+});
+
+test('похожее, но не точное название само не подставляется', async () => {
+  const carrie = await matchEntry({ raw_title: 'Carrie' }, series, { tmdb: fakeTmdb() });
+  assert.equal(carrie.work.tmdb_id, 4); // точное совпадение есть — «The Carrie Diaries» в кандидаты не идёт
+  const lestat = await matchEntry({ raw_title: 'The Vampire Lestat' }, series, { tmdb: fakeTmdb() });
+  assert.equal(lestat.status, 'ambiguous');
+  assert.equal(lestat.reason, 'no_exact');
+  assert.equal(lestat.candidates[0].tmdb_id, 6);
+});
+
+test('русское название ищется по-русски и сверяется с локализованным', async () => {
+  const log = [];
+  const m = await matchEntry({ raw_title: 'Индустрия' }, series, { tmdb: fakeTmdb(log) });
+  assert.equal(m.status, 'auto');
+  assert.match(log[0], /ru-RU$/);
+});
+
+test('нет результатов, чужая категория, сбой TMDB — не найдено, без исключения', async () => {
+  assert.equal((await matchEntry({ raw_title: 'Zzzz Nothing' }, series, { tmdb: fakeTmdb() })).reason, 'no_results');
+  assert.equal((await matchEntry({ raw_title: 'Elden Ring' }, { category: 'game', ranking_year: 2026 }, { tmdb: fakeTmdb() })).reason, 'category');
+  const broken = { search: async () => { throw new TmdbError('retryable'); }, details: async () => ({}) };
+  assert.deepEqual(await matchEntry({ raw_title: 'X' }, series, { tmdb: broken }), { status: 'unmatched', reason: 'retryable', candidates: [] });
+});
+
+test('подтверждённое название берётся из памяти без запроса к TMDB', async () => {
+  const log = [];
+  const alias = async (category, key, year) => (category === 'series' && key === 'war' && year === 2026 ? { tmdb_id: 8, title_en: 'War' } : null);
+  const m = await matchEntry({ raw_title: 'WAR' }, series, { tmdb: fakeTmdb(log), alias });
+  assert.deepEqual([m.status, m.via, m.work.tmdb_id], ['auto', 'alias', 8]);
+  assert.equal(log.length, 0);
+});
+
+test('matchDraft: одна позиция в нескольких списках — один поиск; сводка по статусам', async () => {
+  const log = [];
+  const mkList = (titles) => ({ category: 'series', ranking_year: 2026, entries: titles.map((raw_title) => ({ raw_title })) });
+  const draft = { payload: { lists: [mkList(["Widow's Bay", 'War', 'Scrubs']), mkList(["Widow's Bay", 'Nope Nothing'])] } };
+  await matchDraft(draft, { tmdb: fakeTmdb(log) });
+  assert.deepEqual(draft.payload.match, { auto: 3, ambiguous: 1, unmatched: 1 });
+  assert.equal(log.filter((l) => l.startsWith("search tv Widow's Bay")).length, 1);
+  assert.equal(draft.payload.lists[1].entries[0].match.work.tmdb_id, 1);
+});
+
+test('конфиг: токен TMDB необязателен, короткий API Key отклоняется с подсказкой', () => {
+  const base = { DATABASE_URL: 'postgres://u:p@h/db' };
+  assert.equal(loadConfig(base).tmdbToken, null);
+  const token = `eyJ${'a'.repeat(120)}.${'b'.repeat(80)}`;
+  assert.equal(loadConfig({ ...base, TMDB_TOKEN: token }).tmdbToken, token);
+  try { loadConfig({ ...base, TMDB_TOKEN: '0123456789abcdef0123456789abcdef' }); assert.fail(); }
+  catch (e) { assert.ok(e instanceof ConfigError); assert.match(e.message, /Read Access Token/); assert.doesNotMatch(e.message, /0123456789abcdef/); }
+});
