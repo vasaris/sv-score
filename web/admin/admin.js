@@ -305,7 +305,7 @@ async function renderDraft(id, note) {
     try {
       const r = await api('POST', `/drafts/${id}/approve`, body);
       state.tab = 'queue';
-      await renderQueue(`В зачёт ушло списков: ${r.lists.length}.`);
+      await renderQueue(`В зачёт ушло списков: ${r.lists.length}.${r.recount_failed ? ' Рейтинг пересчитать не удалось: нажмите «Пересчитать» на вкладке «В зачёте».' : ' Рейтинг пересчитан.'}`);
     } catch (err) { approve.disabled = false; status.replaceChildren(msg('bad', err.message)); }
   } }, 'В зачёт');
   const reject = h('button', { class: 'danger', onclick: async () => {
@@ -351,8 +351,13 @@ async function renderLists(note) {
       h('td', { class: 'h' }, l.entries), h('td', {}, STATUS_LABELS[l.status] ?? l.status), h('td', {}, btn));
   });
   const active = lists.filter((l) => l.status === 'approved').length;
+  const recountBtn = h('button', { onclick: async () => {
+    recountBtn.disabled = true;
+    try { const r = await api('POST', '/recount'); await renderLists(r.recount_failed ? `Пересчитано рейтингов: ${r.recounted}, с ошибкой: ${r.recount_failed}.` : `Пересчитано рейтингов: ${r.recounted}.`); }
+    catch (err) { recountBtn.disabled = false; shell(msg('bad', err.message)); }
+  } }, 'Пересчитать');
   shell(note ? msg('ok', note) : null,
-    h('h2', {}, `В зачёте: ${active} из ${lists.length}`),
+    h('div', { class: 'row' }, h('h2', {}, `В зачёте: ${active} из ${lists.length}`), recountBtn),
     lists.length === 0 ? h('p', { class: 'muted' }, 'Пока ни одного списка.')
       : h('div', { class: 'card' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Список'), h('th', {}, 'Категория'), h('th', {}, 'Год'), h('th', { class: 'h' }, 'Чей'), h('th', { class: 'h' }, 'Позиций'), h('th', {}, 'Статус'), h('th', {}, ''))), h('tbody', {}, rows))));
 }

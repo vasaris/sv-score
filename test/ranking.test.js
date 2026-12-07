@@ -1,0 +1,90 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { buildSnapshots } from '../src/ranking/recount.js';
+import { createApp } from '../src/http/app.js';
+
+const works = [
+  { id: 1, kind: 'series', title_original: 'Industry', title_en: 'Industry', title_ru: 'Индустрия', year: 2020, original_language: 'en', countries: ['GB'], is_anime: false, is_documentary: false, tmdb_type: 'tv', tmdb_id: 7, poster_path: '/i.jpg' },
+  { id: 2, kind: 'series', title_original: 'La Casa', title_en: 'The House', title_ru: null, year: 2026, original_language: 'es', countries: ['ES'], is_anime: false, is_documentary: false, tmdb_type: 'tv', tmdb_id: 8, poster_path: null },
+  { id: 3, kind: 'series', title_original: 'Handmade', title_en: null, title_ru: null, year: null, original_language: null, countries: [], is_anime: false, is_documentary: false, tmdb_type: null, tmdb_id: null, poster_path: null },
+];
+const groups = [
+  { id: 10, slug: 'tv-guide', name: 'TV Guide', kind: 'outlet', market: 'US', language: 'en' },
+  { id: 11, slug: 'tvline', name: 'TVLine', kind: 'outlet', market: 'US', language: 'en' },
+];
+const lists = [
+  { id: 100, group_id: 10, kind: 'editorial', title: 'The 10 Best', canonical_url: 'https://tvguide.example/a', publication_date: null, author: null, rank_type: 'ranked' },
+  { id: 101, group_id: 11, kind: 'editorial', title: '28 Best', canonical_url: 'https://tvline.example/b', publication_date: null, author: null, rank_type: 'unranked' },
+  { id: 102, group_id: 11, kind: 'personal', title: 'Staff pick', canonical_url: 'https://tvline.example/c', publication_date: null, author: 'A. Critic', rank_type: 'ranked' },
+];
+const entries = [
+  { list_id: 100, entry_type: 'main', rank_from: 1, rank_to: 1, ranked: true, season_number: 4, work_id: 1 },
+  { list_id: 100, entry_type: 'main', rank_from: 2, rank_to: 2, ranked: true, season_number: null, work_id: 2 },
+  { list_id: 100, entry_type: 'hm', rank_from: null, rank_to: null, ranked: true, season_number: null, work_id: 3 },
+  { list_id: 101, entry_type: 'main', rank_from: 1, rank_to: 2, ranked: false, season_number: null, work_id: 1 },
+  { list_id: 101, entry_type: 'main', rank_from: 1, rank_to: 2, ranked: false, season_number: null, work_id: 3 },
+  { list_id: 102, entry_type: 'main', rank_from: 1, rank_to: 1, ranked: true, season_number: null, work_id: 2 },
+];
+
+test('снимок: места, очки, голоса со ссылками, состав источников', () => {
+  const snaps = buildSnapshots({ lists, entries, works, groups }, { year: 2026, category: 'series', now: new Date('2026-12-07T20:00:00Z') });
+  assert.deepEqual(Object.keys(snaps).sort(), ['dftv-2026', 'mentions-v1', 'streamingverse-v1.0']);
+  const s = snaps['streamingverse-v1.0'];
+  assert.deepEqual([s.year, s.category, s.groups, s.lists, s.publications, s.maturity, s.generated_at], [2026, 'series', 2, 2, 3, 'forming', '2026-12-07T20:00:00.000Z']);
+  // Industry: 10 (первое место) + 8,5 (половина бюджета списка из двух без мест) = 18,5
+  const [first, second, third] = s.rows;
+  assert.deepEqual([first.work.title, first.place, first.score, first.groups, first.first_places, first.avg_rank, first.ranked_lists], ['Industry', 1, 18.5, 2, 1, 1, 1]);
+  assert.equal(first.work.title_ru, 'Индустрия');
+  assert.deepEqual(first.votes.map((v) => [v.source, v.rank, v.of, v.points, v.season, v.url]), [
+    ['TV Guide', 1, 2, 10, 4, 'https://tvguide.example/a'], ['TVLine', null, 2, 8.5, null, 'https://tvline.example/b']]);
+  // Личный список сотрудника TVLine в зачёт не идёт: у издания есть редакционный.
+  assert.deepEqual([second.work.title, second.score, second.groups], ['Handmade', 8.5, 1]);
+  assert.equal(second.hm_groups, 1);
+  assert.equal(second.work.tmdb, null);
+  assert.deepEqual([third.work.title, third.score, third.work.language], ['The House', 7, 'es']);
+  const tvline = s.sources.find((x) => x.slug === 'tvline');
+  assert.deepEqual(tvline.lists.map((l) => [l.id, l.counted, l.size]), [[101, true, 2], [102, false, 1]]);
+});
+
+test('снимок: каждая сумма восстанавливается из голосов; методики считаются на одной выборке', () => {
+  const snaps = buildSnapshots({ lists, entries, works, groups }, { year: 2026, category: 'series' });
+  for (const s of Object.values(snaps)) {
+    assert.equal(s.groups, 2);
+    for (const r of s.rows) assert.ok(Math.abs(r.votes.reduce((a, v) => a + v.points, 0) - r.score) < 1e-3, `${s.method} ${r.work.title}`);
+  }
+  assert.deepEqual(snaps['mentions-v1'].rows.map((r) => [r.place, r.work.title, r.score]), [[1, 'Industry', 2], [2, 'The House', 1], [2, 'Handmade', 1]]);
+});
+
+test('пустой зачёт даёт пустой, но корректный снимок', () => {
+  const s = buildSnapshots({ lists: [], entries: [], works: [], groups: [] }, { year: 2026, category: 'film' })['streamingverse-v1.0'];
+  assert.deepEqual([s.rows.length, s.groups, s.lists, s.maturity, s.sources.length], [0, 0, 0, 'forming', 0]);
+});
+
+test('публичные данные: список рейтингов, снимок, ETag, 404, сбой базы', async () => {
+  let broken = false;
+  const rankings = {
+    list: async () => { if (broken) throw new Error('db down postgres://u:secret@h'); return [{ year: 2026, category: 'series', method: 'streamingverse-v1.0', groups: 2 }]; },
+    get: async ({ year, category, method }) => (year === 2026 && category === 'series' && method === 'streamingverse-v1.0' ? { id: 42, payload: { method, rows: [{ place: 1 }] } } : null),
+  };
+  const server = createServer(createApp({ health: async () => ({ ok: true }), rankings }));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const list = await fetch(`${base}/api/rankings`);
+    assert.equal(list.status, 200);
+    assert.equal((await list.json()).rankings[0].groups, 2);
+    const snap = await fetch(`${base}/api/rankings/2026/series`);
+    assert.deepEqual([snap.status, snap.headers.get('etag'), snap.headers.get('cache-control')], [200, '"s42"', 'public, max-age=60']);
+    assert.equal((await snap.json()).rows[0].place, 1);
+    assert.equal((await fetch(`${base}/api/rankings/2026/series`, { headers: { 'if-none-match': '"s42"' } })).status, 304);
+    for (const p of ['/api/rankings/2026/film', '/api/rankings/2026/series?method=nope', '/api/rankings/2026/series?method=../x', '/api/rankings/26/series', '/api/rankings/2026/game', '/api/rankings/x']) {
+      assert.equal((await fetch(base + p)).status, 404, p);
+    }
+    assert.equal((await fetch(`${base}/api/rankings`, { method: 'POST' })).status, 405);
+    broken = true;
+    const down = await fetch(`${base}/api/rankings`);
+    assert.equal(down.status, 503);
+    assert.doesNotMatch(await down.text(), /secret|postgres/);
+  } finally { await new Promise((r) => server.close(r)); }
+});

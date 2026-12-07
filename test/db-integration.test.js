@@ -14,6 +14,7 @@ import { createAdminApi } from '../src/admin/routes.js';
 import { createStore } from '../src/admin/store.js';
 import { createSessions, createLoginLimiter } from '../src/admin/auth.js';
 import { buildDraft } from '../src/import/pipeline.js';
+import { currentRankings, currentSnapshot } from '../src/ranking/recount.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,7 +47,8 @@ test('закрытая часть на настоящей базе: импорт
       fetchPageImpl: async (u) => ({ url: u, html: pageHtml }),
       extractImpl: async () => ({ result: structuredClone(extraction), usage: { input_tokens: 1, output_tokens: 1 }, model: 'claude-test' }) }),
   });
-  const server = createServer(createApp({ health: async () => ({ ok: true }), adminApi: api }));
+  const server = createServer(createApp({ health: async () => ({ ok: true }), adminApi: api,
+    rankings: { list: () => currentRankings(sql), get: (key) => currentSnapshot(sql, key) } }));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   let cookie = '';
@@ -118,6 +120,16 @@ test('закрытая часть на настоящей базе: импорт
     assert.equal((await call('POST', `/admin/api/drafts/${imp.body.id}/approve`, decision())).status, 409, 'второй раз тот же черновик не подтверждается');
     assert.equal((await call('POST', `/admin/api/drafts/${imp.body.id}/reject`, {})).status, 409);
 
+    // рейтинг пересчитан и опубликован снимком
+    assert.deepEqual([ok.body.recounted, ok.body.recount_failed], [1, 0]);
+    const pub = await (await fetch(`${base}/api/rankings/2026/series`)).json();
+    assert.deepEqual(pub.rows.slice(0, 2).map((r) => [r.place, r.work.title, r.score]), [[1, 'Northern Line', 10], [2, 'The Cartographer’s Daughter', 7]]);
+    assert.deepEqual([pub.groups, pub.lists, pub.maturity], [1, 1, 'forming']);
+    assert.equal(pub.rows.find((r) => r.work.title === 'Paper Kingdom').hm_groups, 1);
+    assert.equal(pub.rows[0].votes[0].url, 'https://weekly.example/tv/best-tv-shows-2026/');
+    assert.equal((await (await fetch(`${base}/api/rankings`)).json()).rankings.length, 3);
+    assert.equal((await fetch(`${base}/api/rankings/2026/film`)).status, 404);
+
     // в зачёте
     const lists = (await call('GET', '/admin/api/lists')).body.lists;
     assert.deepEqual([lists.length, lists[0].status, lists[0].entries, lists[0].group_name], [1, 'approved', 5, 'Example Weekly']);
@@ -140,6 +152,7 @@ test('закрытая часть на настоящей базе: импорт
     // снятие с зачёта
     assert.equal((await call('POST', `/admin/api/lists/${listId}/withdraw`, {})).status, 200);
     assert.equal((await call('POST', `/admin/api/lists/${listId}/withdraw`, {})).status, 409);
+    assert.equal((await (await fetch(`${base}/api/rankings/2026/series`)).json()).rows.length, 0, 'снятый список уходит из рейтинга');
     assert.deepEqual((await sql`select status, current_revision from lists where id = ${listId}`)[0], { status: 'withdrawn', current_revision: null });
     assert.equal((await sql`select count(*)::int as n from list_entries`)[0].n, 12, 'позиции снятого списка не удаляются');
     // возврат в зачёт — с последней ревизией
@@ -147,6 +160,11 @@ test('закрытая часть на настоящей базе: импорт
     assert.equal((await call('POST', `/admin/api/lists/${listId}/restore`, {})).status, 409);
     const [back] = await sql`select status, current_revision, (select max(id) from list_revisions) as latest from lists where id = ${listId}`;
     assert.deepEqual([back.status, back.current_revision], ['approved', back.latest]);
+    assert.equal((await (await fetch(`${base}/api/rankings/2026/series`)).json()).rows.length, 6, 'возвращённый — возвращается');
+    assert.deepEqual((await call('POST', '/admin/api/recount', {})).body, { ok: true, recounted: 1, recount_failed: 0 });
+    const [{ n: snaps }] = await sql`select count(*)::int as n from ranking_snapshots`;
+    assert.equal(snaps, 15, 'пять пересчётов по три методики; старые снимки не удаляются');
+    assert.equal((await sql`select count(*)::int as n from ranking_current`)[0].n, 3);
     assert.deepEqual((await sql`select action from audit_log order by id`).map((r) => r.action), ['list_approved', 'list_approved', 'list_withdrawn', 'list_restored']);
 
     // выход гасит сессию в базе

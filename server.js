@@ -7,6 +7,7 @@ import { createAdminApi } from './src/admin/routes.js';
 import { createStore } from './src/admin/store.js';
 import { createSessions, createLoginLimiter } from './src/admin/auth.js';
 import { createTmdb } from './src/match/tmdb.js';
+import { currentRankings, currentSnapshot } from './src/ranking/recount.js';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -32,7 +33,9 @@ const adminApi = createAdminApi({
 });
 const adminStatic = config.adminSecret ? loadStatic(join(root, 'web/admin'), '/admin') : null;
 
-const server = createServer(createApp({ health, adminApi, adminStatic }));
+const rankings = { list: () => currentRankings(sql), get: (key) => currentSnapshot(sql, key) };
+
+const server = createServer(createApp({ health, adminApi, adminStatic, rankings }));
 // Импорт списка ждёт загрузку страницы и ответ модели — запросу нужно до двух с половиной минут.
 server.requestTimeout = 170_000;
 server.headersTimeout = 10_000;

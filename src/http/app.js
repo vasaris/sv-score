@@ -34,9 +34,10 @@ function send(res, status, type, body, extra = {}) {
 /**
  * @param {{ health: () => Promise<{ok: boolean, migrations?: number}>,
  *           adminApi?: (req, res, path: string, send: Function) => Promise<boolean>,
- *           adminStatic?: Map<string, { type: string, body: Buffer }> }} deps
+ *           adminStatic?: Map<string, { type: string, body: Buffer }>,
+ *           rankings?: { list: () => Promise<object[]>, get: (key: object) => Promise<{id: any, payload: object}|null> } }} deps
  */
-export function createApp({ health, adminApi = null, adminStatic = null }) {
+export function createApp({ health, adminApi = null, adminStatic = null, rankings = null }) {
   return async function app(req, res) {
     let path;
     try {
@@ -51,6 +52,28 @@ export function createApp({ health, adminApi = null, adminStatic = null }) {
       let state;
       try { state = await health(); } catch { state = { ok: false }; }
       return send(res, state.ok ? 200 : 503, 'application/json; charset=utf-8', `${JSON.stringify(state)}\n`);
+    }
+    // Публичные данные рейтинга: только текущие снимки, только чтение.
+    if (rankings && path.startsWith('/api/rankings')) {
+      if (!read) return send(res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed\n', { Allow: 'GET, HEAD' });
+      const pub = { 'Cache-Control': 'public, max-age=60', 'Access-Control-Allow-Origin': '*' };
+      try {
+        if (path === '/api/rankings') {
+          return send(res, 200, 'application/json; charset=utf-8', `${JSON.stringify({ rankings: await rankings.list() })}\n`, pub);
+        }
+        const m = /^\/api\/rankings\/(\d{4})\/(film|series)$/.exec(path);
+        if (m) {
+          const method = new URL(req.url, 'http://x').searchParams.get('method') ?? 'streamingverse-v1.0';
+          const snap = /^[a-z0-9.-]{1,40}$/.test(method) ? await rankings.get({ year: Number(m[1]), category: m[2], method }) : null;
+          if (!snap) return send(res, 404, 'application/json; charset=utf-8', '{"error":"not_found"}\n');
+          const etag = `"s${snap.id}"`;
+          if (req.headers['if-none-match'] === etag) return send(res, 304, 'application/json; charset=utf-8', '', { ...pub, ETag: etag });
+          return send(res, 200, 'application/json; charset=utf-8', `${JSON.stringify(snap.payload)}\n`, { ...pub, ETag: etag });
+        }
+      } catch {
+        return send(res, 503, 'application/json; charset=utf-8', '{"error":"unavailable"}\n');
+      }
+      return send(res, 404, 'application/json; charset=utf-8', '{"error":"not_found"}\n');
     }
     if (adminApi && path.startsWith('/admin/api/')) {
       if (await adminApi(req, res, path, send)) return undefined;

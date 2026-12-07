@@ -219,7 +219,9 @@ export function createStore(sql) {
         created.push(list.id);
       }
       await tx`update import_drafts set status = 'resolved', resolved_at = now() where id = ${id}`;
-      return { lists: created.map(Number) };
+      const seen = new Map();
+      for (const d of decisions) seen.set(`${d.ranking_year}:${d.category}`, { year: d.ranking_year, category: d.category });
+      return { lists: created.map(Number), rankings: [...seen.values()] };
     });
   }
 
@@ -237,9 +239,10 @@ export function createStore(sql) {
   /** Снять список с зачёта. Ревизии и позиции остаются: решение обратимо (restoreList). */
   async function withdrawList(id) {
     const rows = await sql`update lists set status = 'withdrawn', current_revision = null, approved_at = null
-                            where id = ${id} and status = 'approved' returning id`;
+                            where id = ${id} and status = 'approved' returning ranking_year as year, category`;
     if (rows.length === 0) throw new AdminError(409, 'not_approved', 'список не в зачёте');
     await sql`insert into audit_log (action, list_id) values ('list_withdrawn', ${id})`;
+    return rows[0];
   }
 
   /** Вернуть снятый список в зачёт с его последней подтверждённой ревизией. */
@@ -249,9 +252,10 @@ export function createStore(sql) {
              current_revision = (select max(r.id) from list_revisions r where r.list_id = l.id)
        where l.id = ${id} and l.status = 'withdrawn'
          and exists (select 1 from list_revisions r where r.list_id = l.id)
-      returning id`;
+      returning ranking_year as year, category`;
     if (rows.length === 0) throw new AdminError(409, 'not_withdrawn', 'список не снят с зачёта');
     await sql`insert into audit_log (action, list_id) values ('list_restored', ${id})`;
+    return rows[0];
   }
 
   async function aliasLookup(category, key, year) {

@@ -5,6 +5,7 @@ import { AdminError } from './store.js';
 import { secretMatches, parseCookies, sessionCookie, clearCookie, SESSION_COOKIE } from './auth.js';
 import { buildDraft, saveDraft } from '../import/pipeline.js';
 import { matchDraft } from '../match/match.js';
+import { recount, rankingKeys } from '../ranking/recount.js';
 
 const MAX_BODY = 512 * 1024;
 
@@ -42,6 +43,18 @@ export function createAdminApi(deps) {
   const { config, store, sessions, limiter, sql, tmdb } = deps;
   const buildDraftImpl = deps.buildDraftImpl ?? buildDraft;
   const log = deps.log ?? ((line) => console.error(line));
+  const recountImpl = deps.recountImpl ?? recount;
+
+  // Пересчёт после изменения зачёта. Сбой пересчёта не отменяет само решение: рейтинг остаётся прежним,
+  // модератор видит предупреждение и может пересчитать кнопкой.
+  async function recountAll(keys) {
+    let failed = 0;
+    for (const k of keys) {
+      try { await recountImpl(sql, { year: k.year, category: k.category }); }
+      catch (err) { failed += 1; log(`recount: ${k.year}/${k.category} failed (${err?.name ?? 'Error'}${err?.code ? ` ${err.code}` : ''})`); }
+    }
+    return { recounted: keys.length - failed, recount_failed: failed };
+  }
 
   const json = (send, res, status, body, headers = {}) =>
     send(res, status, 'application/json; charset=utf-8', `${JSON.stringify(body)}\n`, headers);
@@ -109,7 +122,8 @@ export function createAdminApi(deps) {
           if (!tmdb) throw new AdminError(503, 'tmdb_off', 'TMDB не настроен: произведение можно добавить только вручную');
           return tmdb.details(type, id);
         };
-        json(send, res, 200, { ok: true, ...(await store.approveDraft(m[1], body, fetchDetails)) });
+        const done = await store.approveDraft(m[1], body, fetchDetails);
+        json(send, res, 200, { ok: true, lists: done.lists, ...(await recountAll(done.rankings)) });
         return true;
       }
 
@@ -121,9 +135,10 @@ export function createAdminApi(deps) {
       }
 
       if (route === 'GET /lists') { json(send, res, 200, { ok: true, lists: await store.listLists() }); return true; }
-      if ((m = /^POST \/lists\/(\d{1,12})\/withdraw$/.exec(route))) { await store.withdrawList(m[1]); json(send, res, 200, { ok: true }); return true; }
+      if ((m = /^POST \/lists\/(\d{1,12})\/withdraw$/.exec(route))) { const k = await store.withdrawList(m[1]); json(send, res, 200, { ok: true, ...(await recountAll([k])) }); return true; }
 
-      if ((m = /^POST \/lists\/(\d{1,12})\/restore$/.exec(route))) { await store.restoreList(m[1]); json(send, res, 200, { ok: true }); return true; }
+      if ((m = /^POST \/lists\/(\d{1,12})\/restore$/.exec(route))) { const k = await store.restoreList(m[1]); json(send, res, 200, { ok: true, ...(await recountAll([k])) }); return true; }
+      if (route === 'POST /recount') { json(send, res, 200, { ok: true, ...(await recountAll(await (deps.rankingKeysImpl ?? rankingKeys)(sql))) }); return true; }
 
       if (route === 'GET /tmdb/search') {
         if (!tmdb) throw new AdminError(503, 'tmdb_off', 'TMDB не настроен');

@@ -1,0 +1,148 @@
+// Пересчёт рейтинга и публикация снимком.
+// Снимок неизменяем; публичная часть читает только тот, на который указывает ranking_current.
+// Пересчёт упал — указатель не сдвинулся, читатель видит прежний рейтинг.
+
+import { METHODS } from '../scoring/methods.js';
+import { aggregate, countedLists, maturity } from '../scoring/aggregate.js';
+
+/**
+ * Собрать содержимое снимков из строк базы (чистая функция — проверяется без базы).
+ * @param {{ lists: object[], entries: object[], works: object[], groups: object[] }} data
+ * @returns {Record<string, object>} снимок на каждую методику
+ */
+export function buildSnapshots({ lists, entries, works, groups }, { year, category, now = new Date() }) {
+  const workById = new Map(works.map((w) => [String(w.id), w]));
+  const groupById = new Map(groups.map((g) => [String(g.id), g]));
+  const byList = new Map(lists.map((l) => [String(l.id), { ...l, entries: [] }]));
+  for (const e of entries) byList.get(String(e.list_id))?.entries.push(e);
+
+  const input = [...byList.values()].map((l) => ({
+    id: String(l.id),
+    groupId: String(l.group_id),
+    kind: l.kind,
+    entries: l.entries.filter((e) => e.work_id !== null).map((e) => ({
+      workId: String(e.work_id), type: e.entry_type, rankFrom: e.rank_from ?? undefined, rankTo: e.rank_to ?? undefined, ranked: e.ranked,
+    })),
+  }));
+
+  // Какие списки группы идут в зачёт — для страницы источников и статистики состава.
+  const counted = new Set();
+  const perGroup = new Map();
+  for (const l of input) { if (!perGroup.has(l.groupId)) perGroup.set(l.groupId, []); perGroup.get(l.groupId).push(l); }
+  for (const gl of perGroup.values()) for (const l of countedLists(gl)) counted.add(l.id);
+
+  const publicWork = (w) => ({
+    id: Number(w.id), kind: w.kind, title: w.title_en ?? w.title_original, title_original: w.title_original, title_ru: w.title_ru ?? null,
+    year: w.year ?? null, language: w.original_language ?? null, countries: w.countries ?? [], anime: w.is_anime === true,
+    documentary: w.is_documentary === true, poster: w.poster_path ?? null,
+    tmdb: w.tmdb_id ? { type: w.tmdb_type, id: w.tmdb_id } : null,
+  });
+
+  const sources = [...perGroup.keys()].map((gid) => {
+    const g = groupById.get(gid);
+    return {
+      slug: g.slug, name: g.name, kind: g.kind, market: g.market ?? null, language: g.language ?? null,
+      lists: perGroup.get(gid).map((l) => {
+        const src = byList.get(l.id);
+        return { id: Number(src.id), title: src.title, url: src.canonical_url, kind: src.kind, author: src.author ?? null,
+          counted: counted.has(l.id), size: src.entries.filter((e) => e.entry_type === 'main').length, rank_type: src.rank_type,
+          published: src.publication_date ?? null };
+      }),
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+
+  const out = {};
+  for (const methodId of Object.keys(METHODS)) {
+    const agg = aggregate(input, { method: methodId });
+    out[methodId] = {
+      method: methodId, year, category, generated_at: now.toISOString(),
+      groups: agg.groups, lists: agg.lists, publications: agg.publications, maturity: maturity(agg.groups),
+      rows: agg.rows.filter((r) => workById.has(r.workId)).map((r) => ({
+        place: r.place,
+        work: publicWork(workById.get(r.workId)),
+        score: Math.round(r.score * 10000) / 10000,
+        groups: r.groups, lists: r.lists,
+        first_places: Math.round(r.firstPlaces * 100) / 100,
+        hm_groups: r.hmGroups,
+        avg_rank: r.avgRank === null ? null : Math.round(r.avgRank * 10) / 10,
+        ranked_lists: r.rankedLists,
+        mention_share: Math.round(r.mentionShare * 1000) / 1000,
+        votes: r.votes.map((v) => {
+          const src = byList.get(v.listId);
+          const g = groupById.get(String(src.group_id));
+          const own = src.entries.filter((e) => String(e.work_id) === r.workId);
+          const e = own.filter((x) => x.entry_type === 'main').sort((a, b) => a.rank_from - b.rank_from)[0] ?? own[0];
+          return {
+            group: g.slug, source: g.name, list_id: Number(src.id), list: src.title, url: src.canonical_url, author: src.author ?? null,
+            type: v.main ? 'main' : 'hm',
+            rank: v.main && e.ranked ? (e.rank_from === e.rank_to ? e.rank_from : [e.rank_from, e.rank_to]) : null,
+            of: src.entries.filter((x) => x.entry_type === 'main').length,
+            season: e?.season_number ?? null,
+            points: Math.round(v.points * 10000) / 10000,
+          };
+        }).sort((a, b) => b.points - a.points || a.source.localeCompare(b.source)),
+      })),
+      sources,
+    };
+  }
+  return out;
+}
+
+/** Пересчитать рейтинг года и категории и переключить указатели на новые снимки. */
+export async function recount(sql, { year, category }) {
+  return sql.begin(async (tx) => {
+    // Два одновременных пересчёта одного рейтинга выстраиваются в очередь.
+    await tx`select pg_advisory_xact_lock(${7_260_413}, ${year * 10 + (category === 'film' ? 1 : category === 'series' ? 2 : 3)})`;
+    const lists = await tx`
+      select l.id, l.group_id, l.kind, l.title, l.canonical_url, l.publication_date, a.name as author, r.rank_type
+        from lists l join voting_groups g on g.id = l.group_id join list_revisions r on r.id = l.current_revision
+        left join authors a on a.id = l.author_id
+       where l.status = 'approved' and l.ranking_year = ${year} and l.category = ${category}
+         and l.list_scope = 'general' and g.in_main`;
+    const ids = lists.map((l) => l.id);
+    const entries = ids.length === 0 ? [] : await tx`
+      select l.id as list_id, e.entry_type, e.rank_from, e.rank_to, e.ranked, e.season_number, coalesce(w.merged_into, w.id) as work_id
+        from lists l join list_entries e on e.revision_id = l.current_revision left join works w on w.id = e.work_id
+       where l.id in ${tx(ids)}`;
+    const workIds = [...new Set(entries.map((e) => e.work_id).filter((x) => x !== null))];
+    const works = workIds.length === 0 ? [] : await tx`select * from works where id in ${tx(workIds)}`;
+    const groupIds = [...new Set(lists.map((l) => l.group_id))];
+    const groups = groupIds.length === 0 ? [] : await tx`select id, slug, name, kind, market, language from voting_groups where id in ${tx(groupIds)}`;
+
+    const snapshots = buildSnapshots({ lists, entries, works, groups }, { year, category });
+    const result = {};
+    for (const [method, payload] of Object.entries(snapshots)) {
+      const [snap] = await tx`
+        insert into ranking_snapshots (ranking_year, category, formula_version, groups_count, lists_count, payload)
+        values (${year}, ${category}, ${method}, ${payload.groups}, ${payload.lists}, ${tx.json(payload)}) returning id`;
+      await tx`
+        insert into ranking_current (ranking_year, category, formula_version, snapshot_id)
+        values (${year}, ${category}, ${method}, ${snap.id})
+        on conflict (ranking_year, category, formula_version) do update set snapshot_id = excluded.snapshot_id, updated_at = now()`;
+      result[method] = { snapshot_id: Number(snap.id), rows: payload.rows.length, groups: payload.groups };
+    }
+    return result;
+  });
+}
+
+/** Все рейтинги, по которым есть хоть один список (для полного пересчёта). */
+export async function rankingKeys(sql) {
+  return sql`select distinct ranking_year as year, category from lists where status in ('approved', 'withdrawn') order by 1, 2`;
+}
+
+// ---------- чтение для публичной части ----------
+
+export async function currentRankings(sql) {
+  return sql`
+    select c.ranking_year as year, c.category, c.formula_version as method, s.groups_count as groups, s.lists_count as lists,
+           jsonb_array_length(s.payload->'rows') as titles, s.created_at as generated_at
+      from ranking_current c join ranking_snapshots s on s.id = c.snapshot_id
+     order by c.ranking_year desc, c.category, c.formula_version`;
+}
+
+export async function currentSnapshot(sql, { year, category, method }) {
+  const [row] = await sql`
+    select s.id, s.payload from ranking_current c join ranking_snapshots s on s.id = c.snapshot_id
+     where c.ranking_year = ${year} and c.category = ${category} and c.formula_version = ${method}`;
+  return row ?? null;
+}
