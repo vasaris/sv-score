@@ -7,6 +7,22 @@
 - Движок подсчёта: `src/scoring/`
 - Схема базы: `migrations/`
 
+## Запуск
+
+Нужны Node 22+ и Postgres. Переменные окружения:
+
+| переменная | обязательна | смысл |
+|---|---|---|
+| `DATABASE_URL` | да | строка подключения `postgres://…` |
+| `PORT` | нет (8080) | порт HTTP |
+
+```
+npm ci
+npm start        # применяет миграции и поднимает сервер
+```
+
+`GET /health` отвечает 200 `{"ok":true,"migrations":N}` при живой базе и 503 при отказе.
+
 ## Тесты
 
 ```
@@ -15,6 +31,5 @@ npm test
 
 ## Миграции
 
-```
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0001_init.sql
-```
+Файлы `migrations/NNNN_имя.sql` применяются по порядку, каждый один раз (`npm run migrate`;
+то же делает `npm start`). Учёт — в таблице `schema_migrations`.

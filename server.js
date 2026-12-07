@@ -1,0 +1,43 @@
+import { createServer } from 'node:http';
+import { loadConfig } from './src/config.js';
+import { connect } from './src/db.js';
+import { createApp } from './src/http/app.js';
+
+let config;
+try {
+  config = loadConfig(process.env);
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
+
+const sql = connect(config.databaseUrl);
+
+async function health() {
+  const [row] = await sql`select count(*)::int as n from schema_migrations`;
+  return { ok: true, migrations: row.n };
+}
+
+const server = createServer(createApp({ health }));
+server.requestTimeout = 30_000;
+server.headersTimeout = 10_000;
+server.keepAliveTimeout = 5_000;
+
+server.listen(config.port, '0.0.0.0', () => {
+  console.log(`sv-score: listening on ${config.port}`);
+});
+
+let closing = false;
+async function shutdown(signal) {
+  if (closing) return;
+  closing = true;
+  console.log(`sv-score: ${signal}, shutting down`);
+  const force = setTimeout(() => process.exit(1), 10_000);
+  force.unref();
+  server.close(async () => {
+    await sql.end({ timeout: 5 }).catch(() => {});
+    process.exit(0);
+  });
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

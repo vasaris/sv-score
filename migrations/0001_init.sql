@@ -2,7 +2,7 @@
 -- Источник истины — исходные списки (lists → list_revisions → list_entries).
 -- Очки не хранятся: они считаются из мест и версии методики и публикуются снимком.
 
-create table schema_migrations (
+create table if not exists schema_migrations (
   version    text primary key,
   applied_at timestamptz not null default now()
 );
@@ -180,4 +180,4 @@ create table audit_log (
   created_at timestamptz not null default now()
 );
 
-insert into schema_migrations (version) values ('0001_init');
+-- Запись в schema_migrations делает раннер (scripts/migrate.js).

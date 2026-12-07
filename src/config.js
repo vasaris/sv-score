@@ -1,0 +1,30 @@
+// Конфиг из переменных окружения. Негодный конфиг — отказ запуска.
+// Сообщения называют переменные, но не печатают значения.
+
+export class ConfigError extends Error {
+  constructor(problems) {
+    super(`invalid configuration: ${problems.join('; ')}`);
+    this.name = 'ConfigError';
+    this.problems = problems;
+  }
+}
+
+/** @param {Record<string, string | undefined>} env */
+export function loadConfig(env) {
+  const problems = [];
+
+  const portRaw = env.PORT === undefined || env.PORT === '' ? '8080' : env.PORT;
+  const port = /^[1-9][0-9]{0,4}$/.test(portRaw) && Number(portRaw) <= 65535 ? Number(portRaw) : null;
+  if (port === null) problems.push('PORT: integer 1..65535 required');
+
+  const databaseUrl = env.DATABASE_URL;
+  let dbOk = false;
+  try {
+    const u = new URL(databaseUrl ?? '');
+    dbOk = u.protocol === 'postgres:' || u.protocol === 'postgresql:';
+  } catch { /* ниже */ }
+  if (!dbOk) problems.push('DATABASE_URL: postgres:// URL required');
+
+  if (problems.length > 0) throw new ConfigError(problems);
+  return Object.freeze({ port, databaseUrl });
+}
