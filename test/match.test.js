@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTmdb, TmdbError } from '../src/match/tmdb.js';
-import { matchEntry, matchDraft, titleKey, inWindow } from '../src/match/match.js';
+import { matchEntry, matchDraft, titleKey, inWindow, stripSeason } from '../src/match/match.js';
 import { loadConfig, ConfigError } from '../src/config.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -192,4 +192,21 @@ test('конфиг: токен TMDB необязателен, короткий A
   assert.equal(loadConfig({ ...base, TMDB_TOKEN: token }).tmdbToken, token);
   try { loadConfig({ ...base, TMDB_TOKEN: '0123456789abcdef0123456789abcdef' }); assert.fail(); }
   catch (e) { assert.ok(e instanceof ConfigError); assert.match(e.message, /Read Access Token/); assert.doesNotMatch(e.message, /0123456789abcdef/); }
+});
+
+test('сезон в названии: поиск идёт по чистому названию сериала', async () => {
+  for (const [raw, clean] of [['For All Mankind Season 5', 'For All Mankind'], ['The Lowdown Season 2', 'The Lowdown'], ['Slow Horses (Season 6)', 'Slow Horses'],
+    ['Industry: Season 4', 'Industry'], ['Hacks S5', 'Hacks'], ['Фарго, 5 сезон', 'Фарго'], ['Фарго. Сезон 5', 'Фарго'], ['The Bear — Final Season', 'The Bear'],
+    ['Season 2', 'Season 2'], ['Open Season', 'Open Season'], ['Station Eleven', 'Station Eleven'], ['Babylon 5', 'Babylon 5']]) assert.equal(stripSeason(raw), clean, raw);
+  const queries = [];
+  const tmdb = {
+    search: async (type, q) => { queries.push(q); return q === 'For All Mankind' ? [{ tmdb_type: 'tv', tmdb_id: 87917, title: 'For All Mankind', original_title: 'For All Mankind', year: 2019 }] : []; },
+    details: async () => ({ kind: 'series', tmdb_id: 87917, title: 'For All Mankind', year: 2019, last_year: 2026, in_production: true, seasons: 5, popularity: 50 }),
+  };
+  const m = await matchEntry({ raw_title: 'For All Mankind Season 5', season_number: 5 }, { category: 'series', ranking_year: 2026 }, { tmdb });
+  assert.deepEqual([m.status, m.work.tmdb_id, queries], ['auto', 87917, ['For All Mankind']]);
+  // у фильма слово «Season» — часть названия
+  const film = [];
+  await matchEntry({ raw_title: 'Open Season 2' }, { category: 'film', ranking_year: 2026 }, { tmdb: { search: async (t, q) => { film.push(q); return []; }, details: async () => ({}) } });
+  assert.deepEqual(film, ['Open Season 2']);
 });

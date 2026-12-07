@@ -8,6 +8,21 @@ export function titleKey(s) {
   return foldText(s).replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+/**
+ * Название без хвоста с сезоном: «For All Mankind Season 5», «Slow Horses (S6)», «Fargo, сезон 5».
+ * В каталоге сериал записан без сезона, поэтому поиск и сравнение идут по чистому названию.
+ */
+export function stripSeason(title) {
+  const t = String(title).trim();
+  const cut = t
+    .replace(/[\s:,.–—-]*\(?(?<!\p{L})(?:season|series|сезон)\s*\d{1,2}\)?\s*$/iu, '')
+    .replace(/[\s:,.–—-]*\(?\bS\d{1,2}\)?\s*$/u, '')
+    .replace(/[\s:,.–—-]*\(?\d{1,2}(?:-?й)?\s+сезон\)?\s*$/iu, '')
+    .replace(/[\s:,.–—-]*\(?\b(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|final)\s+season\)?\s*$/iu, '')
+    .trim();
+  return cut.length > 0 ? cut : t;
+}
+
 const hasCyrillic = (s) => /[Ѐ-ӿ]/.test(s);
 
 /** Выходило ли произведение в окне рейтинга года rankingYear. */
@@ -30,7 +45,8 @@ export function inWindow(work, rankingYear) {
  */
 export async function matchEntry(entry, list, deps) {
   if (list.category !== 'film' && list.category !== 'series') return { status: 'unmatched', reason: 'category', candidates: [] };
-  const key = titleKey(entry.raw_title);
+  const title = list.category === 'series' ? stripSeason(entry.raw_title) : String(entry.raw_title);
+  const key = titleKey(title);
   if (key.length === 0) return { status: 'unmatched', reason: 'empty', candidates: [] };
 
   // Название, уже подтверждённое модератором в этом рейтинге, второй раз не ищется.
@@ -43,7 +59,7 @@ export async function matchEntry(entry, list, deps) {
 
   let found;
   try {
-    found = await once(`s:${type}:${key}`, () => deps.tmdb.search(type, entry.raw_title, hasCyrillic(entry.raw_title) ? 'ru-RU' : 'en-US'));
+    found = await once(`s:${type}:${key}`, () => deps.tmdb.search(type, title, hasCyrillic(title) ? 'ru-RU' : 'en-US'));
   } catch (err) {
     return { status: 'unmatched', reason: err?.code ?? 'error', candidates: [] };
   }
