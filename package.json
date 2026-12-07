@@ -1,0 +1,9 @@
+{
+  "name": "sv-score",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Streamingverse Score: агрегатор итоговых списков года (фильмы, сериалы)",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test" }
+}
