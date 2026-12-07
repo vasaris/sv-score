@@ -9,19 +9,19 @@ const CATS = ['first', 'top', 'mid', 'low', 'unranked', 'hm'];
 
 const RU = {
   skip: 'К рейтингу', series: 'Сериалы', film: 'Фильмы', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
-  edition: `ИТОГОВЫЕ СПИСКИ / ${YEAR}`, h1: { series: 'Сериалы года', film: 'Фильмы года' }, subtitle: 'Сводный рейтинг по выбору критиков',
+  h1: { series: 'Сериалы года', film: 'Фильмы года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.', updated: (d) => `Обновлено ${d}.`,
   lists: (n) => plural(n, 'список', 'списка', 'списков'), publications: (n) => plural(n, 'издание', 'издания', 'изданий'), titles: (n) => plural(n, 'тайтл', 'тайтла', 'тайтлов'),
-  sourceJump: 'Все источники ↘',
+  sourceJump: 'источники',
   notice: { forming: 'Выборка пока мала: до 10 изданий места мало что значат.', preliminary: 'Рейтинг предварительный: списков ещё немного, места будут меняться.', growing: 'Выборка растёт: верх рейтинга уже устойчив, середина ещё подвижна.' },
   method: 'Методика', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'По числу списков', 'dftv-2026': 'Формула Damn Fine TV' },
   slice: 'Срез', s: { all: 'Все', foreign: 'Неанглоязычные', anime: 'Аниме', doc: 'Документальные' },
   searchLabel: 'Поиск', searchPh: { series: 'Название сериала', film: 'Название фильма' },
-  ranking: 'Рейтинг', results: (a, b) => `${a} из ${plural(b, 'тайтла', 'тайтлов', 'тайтлов')}`, legend: 'Как читать голоса',
-  labels: ['1-е место', '2–3-е', '4–10-е', '11–25-е и ниже', 'Без мест', 'Упоминание'],
-  colTitle: 'Тайтл', colVotes: 'Голоса изданий', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Списки', 'dftv-2026': 'DFTV' },
+  ranking: 'Рейтинг', results: (a, b) => (a === b ? `В рейтинге ${plural(b, 'тайтл', 'тайтла', 'тайтлов')}` : `Показано ${a} из ${b}`), legend: 'Как издание оценило тайтл',
+  labels: ['1-е место', '2–3-е', '4–10-е', '11-е и ниже', 'список без мест', 'упоминание'],
+  colTitle: 'Тайтл', colVotes: 'Издания', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Списки', 'dftv-2026': 'DFTV' },
   unit: { 'streamingverse-v1.0': 'очки', 'mentions-v1': 'списков', 'dftv-2026': 'очки' },
-  tie: (n) => `Общее место · ${plural(n, 'тайтл', 'тайтла', 'тайтлов')}`, rank: 'Место',
-  votesHead: (n) => `Голоса изданий · ${n}`, copy: 'Ссылка на тайтл ↗', copied: 'Ссылка скопирована', copyPrompt: 'Скопируйте ссылку',
+  tie: (p, n, s) => `${p}-е место делят ${plural(n, 'тайтл', 'тайтла', 'тайтлов')}: у каждого ${s}`, rank: 'Место',
+  votesHead: (n) => `Голоса изданий · ${n}`, copy: 'Скопировать ссылку', copied: 'Ссылка скопирована', copyPrompt: 'Скопируйте ссылку',
   th: ['Издание', 'Позиция', 'Сезон', 'Очки'],
   pos: { hm: 'Упоминание', un: (of) => `Без мест, ${of} поз.`, rank: (r, of) => `${r}-е из ${of}`, tie: (a, b, of) => `${a}–${b}-е из ${of}` },
   mentionsTitle: 'Только в упоминаниях', mentionsSub: 'Не входят в основной рейтинг.',
@@ -40,19 +40,19 @@ const RU = {
 };
 const EN = {
   skip: 'Skip to ranking', series: 'TV shows', film: 'Films', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
-  edition: `YEAR-END LISTS / ${YEAR}`, h1: { series: 'TV shows of the year', film: 'Films of the year' }, subtitle: 'An aggregate of critics’ year-end picks',
+  h1: { series: 'TV shows of the year', film: 'Films of the year' }, subtitle: 'An aggregate of critics’ year-end lists.', updated: (d) => `Updated ${d}.`,
   lists: (n) => `${n} ${n === 1 ? 'list' : 'lists'}`, publications: (n) => `${n} ${n === 1 ? 'publication' : 'publications'}`, titles: (n) => `${n} ${n === 1 ? 'title' : 'titles'}`,
-  sourceJump: 'All sources ↘',
+  sourceJump: 'sources',
   notice: { forming: 'Early sample: rankings are unstable with fewer than 10 publications.', preliminary: 'Preliminary ranking: there are few lists yet and places will move.', growing: 'The sample is growing: the top is stable, the middle still moves.' },
   method: 'Scoring method', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'By list count', 'dftv-2026': 'Damn Fine TV formula' },
   slice: 'Filter', s: { all: 'All', foreign: 'Non-English', anime: 'Anime', doc: 'Documentaries' },
   searchLabel: 'Search', searchPh: { series: 'Search TV shows', film: 'Search films' },
-  ranking: 'Ranking', results: (a, b) => `${a} of ${b} ${b === 1 ? 'title' : 'titles'}`, legend: 'How to read votes',
-  labels: ['1st place', '2nd–3rd', '4th–10th', '11th–25th and below', 'Unranked', 'Mention'],
-  colTitle: 'Title', colVotes: 'Publication votes', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Lists', 'dftv-2026': 'DFTV' },
+  ranking: 'Ranking', results: (a, b) => (a === b ? `${b} ${b === 1 ? 'title' : 'titles'} ranked` : `Showing ${a} of ${b}`), legend: 'How a publication rated the title',
+  labels: ['1st place', '2nd–3rd', '4th–10th', '11th and below', 'unranked list', 'mention'],
+  colTitle: 'Title', colVotes: 'Publications', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Lists', 'dftv-2026': 'DFTV' },
   unit: { 'streamingverse-v1.0': 'pts', 'mentions-v1': 'lists', 'dftv-2026': 'pts' },
-  tie: (n) => `Shared rank · ${n} titles`, rank: 'Rank',
-  votesHead: (n) => `Publication votes · ${n}`, copy: 'Link to title ↗', copied: 'Link copied', copyPrompt: 'Copy this link',
+  tie: (p, n, s) => `${n} titles share rank ${p} with ${s} each`, rank: 'Rank',
+  votesHead: (n) => `Publication votes · ${n}`, copy: 'Copy link', copied: 'Link copied', copyPrompt: 'Copy this link',
   th: ['Publication', 'Placement', 'Season', 'Points'],
   pos: { hm: 'Honorable mention', un: (of) => `Unranked, ${of} titles`, rank: (r, of) => `#${r} of ${of}`, tie: (a, b, of) => `#${a}–${b} of ${of}` },
   mentionsTitle: 'Honorable mentions only', mentionsSub: 'Excluded from the main ranking.',
@@ -135,11 +135,11 @@ const voteSummary = (votes) => CATS.map((c, i) => [votes.filter((v) => catOf(v) 
 
 const app = document.getElementById('app');
 const h1 = h('h1', { id: 'page-title' });
-const counts = h('div', { class: 'snapshot-counts' });
-const updated = h('p', { class: 'updated' });
-const notice = h('div', { class: 'notice', hidden: true }, h('span', { class: 'notice-indicator', 'aria-hidden': 'true' }, 'i'), h('p', {}));
+const counts = h('p', { class: 'counts' });
+const subtitle = h('p', { class: 'subtitle' });
+const tools = h('div', { class: 'tools' });
 const results = h('span', { class: 'results', 'aria-live': 'polite' });
-const content = h('div', { id: 'rank-content', 'aria-live': 'polite' });
+const content = h('div', { id: 'ranking', tabindex: '-1', 'aria-live': 'polite' });
 const mentions = h('section', { id: 'mentions', class: 'below', hidden: true });
 const sources = h('section', { id: 'sources', class: 'below', hidden: true });
 const search = h('input', { type: 'search', id: 'search', autocomplete: 'off', oninput: () => { state.query = search.value.trim().toLocaleLowerCase(); draw(); } });
@@ -172,36 +172,30 @@ function frame() {
   };
   methodSel.value = state.method;
   sliceSel.value = state.slice;
+  tools.replaceChildren(
+    h('div', { class: 'controls' },
+      h('label', { class: 'vh', for: 'method' }, T.method), methodSel,
+      h('label', { class: 'vh', for: 'slice' }, T.slice), sliceSel,
+      h('div', { class: 'search-wrap' }, h('label', { class: 'vh', for: 'search' }, T.searchLabel), h('span', { class: 'search-icon', 'aria-hidden': 'true' }), search)),
+    h('div', { class: 'legend-row' }, results,
+      h('div', { class: 'legend', role: 'group', 'aria-label': T.legend }, CATS.map((c, i) => h('span', { class: 'legend-item' }, h('span', { class: `mark ${c}`, 'aria-hidden': 'true' }), T.labels[i])))));
   app.replaceChildren(
     h('header', { class: 'top' }, h('div', { class: 'shell top-inner' },
       h('a', { class: 'brand', href: lang === 'ru' ? '/' : '/en/', 'aria-label': 'Streamingverse Score' }, brand()),
       h('nav', { class: 'sections', 'aria-label': T.section }, sec('series'), sec('film')),
       h('div', { class: 'top-links' },
-        h('a', { class: 'channel', href: 'https://t.me/streamingverse', rel: 'noopener', 'aria-label': 'Telegram @streamingverse' }, 'Telegram ', h('span', { 'aria-hidden': 'true' }, '↗')),
+        h('a', { class: 'channel', href: 'https://t.me/streamingverse', rel: 'noopener', 'aria-label': 'Telegram @streamingverse' }, 'Telegram'),
         langLink))),
     h('main', { class: 'shell' },
-      h('section', { class: 'intro', 'aria-labelledby': 'page-title' },
-        h('div', { class: 'intro-main' },
-          h('p', { class: 'eyebrow' }, h('span', { class: 'live-dot' }), h('span', {}, T.edition)), h1, h('p', { class: 'subtitle' }, T.subtitle)),
-        h('div', { class: 'snapshot' }, counts, updated, h('a', { href: '#sources', class: 'source-jump' }, T.sourceJump))),
-      notice,
-      h('section', { class: 'workspace', 'aria-label': T.ranking },
-        h('div', { class: 'controls' },
-          h('div', { class: 'control' }, h('label', { for: 'method' }, T.method), methodSel),
-          h('div', { class: 'control' }, h('label', { for: 'slice' }, T.slice), sliceSel),
-          h('div', { class: 'control search-control' }, h('label', { for: 'search' }, T.searchLabel),
-            h('div', { class: 'search-wrap' }, h('span', { class: 'search-icon', 'aria-hidden': 'true' }), search))),
-        h('div', { class: 'rank-toolbar' },
-          h('h2', { id: 'ranking', tabindex: '-1' }, T.ranking), results,
-          h('details', { class: 'legend-details', open: true }, h('summary', {}, T.legend),
-            h('div', { class: 'legend' }, CATS.map((c, i) => h('span', { class: 'legend-item' }, h('span', { class: `mark ${c}`, 'aria-hidden': 'true' }), T.labels[i]))))),
-        content),
+      h('section', { class: 'intro', 'aria-labelledby': 'page-title' }, h('div', {}, h1, subtitle), counts),
+      tools,
+      content,
       mentions, sources,
       h('footer', { class: 'footer' },
         h('div', {}, h('h2', {}, T.methodHeading), h('p', {}, T.methodText), h('p', {}, T.altText)),
-        h('div', {}, h('a', { class: 'brand footer-brand', href: 'https://t.me/streamingverse', rel: 'noopener' }, 'streamingverse', h('span', { class: 'brand-score' }, '/score')),
+        h('div', {}, h('a', { class: 'brand', href: 'https://t.me/streamingverse', rel: 'noopener' }, h('span', {}, 'streamingverse', h('span', { class: 'brand-score' }, '/score'))),
           h('p', {}, T.footerText), h('p', { lang: 'en' }, 'This product uses the TMDB API but is not endorsed or certified by TMDB.'),
-          h('a', { href: 'https://www.themoviedb.org/', target: '_blank', rel: 'noopener noreferrer' }, 'TMDB ↗')))),
+          h('p', {}, h('a', { href: 'https://www.themoviedb.org/', target: '_blank', rel: 'noopener noreferrer' }, 'themoviedb.org'))))),
     toastEl);
 }
 
@@ -216,11 +210,11 @@ function details(r) {
       h('button', { type: 'button', class: 'copy', onclick: () => share(id) }, T.copy)),
     h('div', { class: 'detail-scroll', tabindex: r.votes.length > 10 ? '0' : null },
       h('table', { class: 'ballot-table' },
-        h('thead', {}, h('tr', {}, h('th', {}, h('span', { 'aria-hidden': 'true' }, '·')), T.th.map((x) => h('th', {}, x)))),
+        h('thead', {}, h('tr', {}, h('th', {}), T.th.map((x) => h('th', {}, x)))),
         h('tbody', {}, r.votes.map((v) => {
           const href = safeUrl(v.url);
           return h('tr', {}, h('td', {}, mark(v)),
-            h('td', {}, href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, v.source, '\u00a0', h('span', { 'aria-hidden': 'true' }, '↗')) : v.source),
+            h('td', {}, href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, v.source) : v.source),
             h('td', {}, posText(v), v.author ? h('span', { class: 'muted' }, ` · ${v.author}`) : null),
             h('td', {}, v.season ?? '—'), h('td', {}, v.points > 0 ? num(v.points) : '—'));
         })))),
@@ -234,16 +228,16 @@ function row(r, { tied = false, mention = false, index = 0 } = {}) {
   const sorted = [...r.votes].sort((a, b) => CATS.indexOf(catOf(a)) - CATS.indexOf(catOf(b)));
   const pubs = new Set(r.votes.map((v) => v.group)).size;
   const unit = T.unit[state.method];
-  const meta = [w.year, w.countries?.length ? w.countries.join(', ') : null].filter(Boolean).join(' · ');
   const original = w.title_original && w.title_original !== w.title ? w.title_original : null;
   const ruTitle = lang === 'ru' && w.language && w.language !== 'en' && w.title_ru && w.title_ru !== w.title && w.title_ru !== original ? w.title_ru : null;
+  const meta = [original, ruTitle, w.year, w.countries?.length ? w.countries.join(', ') : null].filter(Boolean).join(' · ');
   const detail = h('div', { class: 'detail', id: `detail-${id}`, hidden: !isOpen }, isOpen ? details(r) : null);
-  const placeholder = () => h('span', { class: `poster ${w.poster ? `p${(index % 6) + 1}` : 'missing'}`, 'aria-hidden': 'true' }, w.poster ? '' : '—');
+  const placeholder = () => h('span', { class: 'poster missing', 'aria-hidden': 'true' });
   const poster = w.poster
-    ? h('img', { class: 'poster', src: `${POSTER}${w.poster}`, alt: '', loading: 'lazy', decoding: 'async', width: 48, height: 72, onerror: (e) => e.target.replaceWith(placeholder()) })
+    ? h('img', { class: 'poster', src: `${POSTER}${w.poster}`, alt: '', loading: 'lazy', decoding: 'async', width: 36, height: 54, onerror: (e) => e.target.replaceWith(placeholder()) })
     : placeholder();
   const btn = h('button', {
-    type: 'button', class: `row-toggle${r.votes.length > 20 ? ' dense' : ''}`, 'aria-expanded': String(isOpen), 'aria-controls': `detail-${id}`,
+    type: 'button', class: `row-toggle${r.votes.length > 36 ? ' dense' : ''}`, 'aria-expanded': String(isOpen), 'aria-controls': `detail-${id}`,
     'aria-label': `${mention ? '' : `${T.rank} ${r.place}. `}${w.title}. ${mention ? '' : `${num(r.score)} ${unit}. `}${T.publications(pubs)}. ${voteSummary(r.votes)}`,
     onclick: () => {
       const open = !state.open.has(id);
@@ -253,13 +247,11 @@ function row(r, { tied = false, mention = false, index = 0 } = {}) {
       detail.replaceChildren(...(open ? details(r) : []));
     },
   },
-    h('span', { class: 'rank-no', 'aria-hidden': 'true' }, mention ? '—' : r.place),
+    h('span', { class: 'rank-no', 'aria-hidden': 'true' }, mention ? '' : r.place),
     poster,
-    h('span', { class: 'title-block' }, h('span', { class: 'title-name' }, w.title),
-      original ? h('span', { class: 'original' }, original) : null, ruTitle ? h('span', { class: 'original' }, ruTitle) : null,
-      meta ? h('span', { class: 'meta' }, meta) : null),
-    h('span', { class: 'vote-cell' }, h('span', { class: 'votes', 'aria-hidden': 'true' }, sorted.map(mark)), h('span', { class: 'vote-caption' }, T.publications(pubs))),
-    h('span', { class: 'score-cell' }, h('span', { class: 'score-num' }, mention && r.score === 0 ? '—' : num(r.score)), h('span', { class: 'score-unit' }, unit)),
+    h('span', { class: 'title-block' }, h('span', { class: 'title-name' }, w.title), meta ? h('span', { class: 'meta' }, meta) : null),
+    h('span', { class: 'vote-cell', 'aria-hidden': 'true' }, h('span', { class: 'vote-count' }, pubs), h('span', { class: 'votes' }, sorted.map(mark))),
+    h('span', { class: 'score-num', 'aria-hidden': 'true' }, mention && r.score === 0 ? '—' : num(r.score)),
     h('span', { class: 'chevron', 'aria-hidden': 'true' }));
   return h('article', { class: `entry${tied ? ' tied' : ''}`, id }, btn, detail);
 }
@@ -285,16 +277,16 @@ function matches(w) {
 }
 
 function head(data) {
-  h1.replaceChildren(T.h1[state.cat], h('span', { class: 'period' }, '.'));
+  h1.replaceChildren(`${T.h1[state.cat]} `, h('span', { class: 'h1-year' }, YEAR));
   document.title = `${T.h1[state.cat]} ${YEAR} | Streamingverse Score`;
   search.placeholder = T.searchPh[state.cat];
-  const cell = (n, label) => { const [, ...words] = label.split(' '); return h('div', {}, h('strong', {}, n), h('span', {}, words.join(' '))); };
-  const scoredCount = data ? data.rows.length : 0;
-  counts.replaceChildren(cell(data?.lists ?? 0, T.lists(data?.lists ?? 0)), cell(data?.groups ?? 0, T.publications(data?.groups ?? 0)), cell(scoredCount, T.titles(scoredCount)));
-  updated.textContent = data ? new Date(data.generated_at).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }) : '';
-  const note = data ? T.notice[data.maturity] : null;
-  notice.hidden = !note;
-  notice.lastChild.textContent = note ?? '';
+  tools.hidden = !data;
+  counts.hidden = !data;
+  if (!data) { subtitle.textContent = T.subtitle; return; }
+  const cell = (label) => { const [n, ...words] = label.split(' '); return h('span', {}, h('strong', {}, n), ` ${words.join(' ')}`); };
+  counts.replaceChildren(cell(T.lists(data.lists)), cell(T.publications(data.groups)), cell(T.titles(data.rows.length)), h('a', { href: '#sources' }, T.sourceJump));
+  const when = new Date(data.generated_at).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  subtitle.textContent = [T.subtitle, T.updated(when), T.notice[data.maturity]].filter(Boolean).join(' ');
 }
 
 function draw() {
@@ -315,7 +307,7 @@ function draw() {
     visible.forEach((r, i) => {
       const n = size.get(r.place);
       if (r.place !== last && n > 1) {
-        ledger.append(h('div', { class: 'tie-head' }, h('strong', {}, r.place), h('span', {}, T.tie(n)), h('span', { class: 'tie-score' }, `${num(r.score)} ${T.unit[state.method]}`)));
+        ledger.append(h('div', { class: 'tie-head' }, T.tie(r.place, n, num(r.score))));
       }
       ledger.append(row(r, { tied: n > 1, index: i }));
       last = r.place;
@@ -333,7 +325,7 @@ function draw() {
     h('div', { class: 'source-list' }, data.sources.flatMap((s) => s.lists.map((l) => {
       const href = safeUrl(l.url);
       return h('div', { class: 'source-row' },
-        href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, s.name, '\u00a0↗') : h('span', {}, s.name),
+        href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, s.name) : h('span', {}, s.name),
         h('span', {}, l.title, l.author ? ` · ${l.author}` : ''),
         h('span', {}, l.rank_type === 'unranked' ? T.unranked(l.size) : T.ranked(l.size), l.counted ? '' : ` · ${T.notCounted}`));
     }))));
