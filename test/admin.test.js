@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { secretMatches, createLoginLimiter, parseCookies, sessionCookie, hashToken, SESSION_COOKIE } from '../src/admin/auth.js';
 import { createAdminApi } from '../src/admin/routes.js';
+import { triage, decisionsFromDraft, hostOf } from '../src/admin/triage.js';
 import { createApp } from '../src/http/app.js';
 import { loadStatic } from '../src/http/static.js';
 import { loadConfig, ConfigError } from '../src/config.js';
@@ -121,7 +122,8 @@ test('сессия: вход, работа, выход', async () => {
     const cookie = await login(call);
     assert.match(cookie, new RegExp(`^${SESSION_COOKIE}=`));
     assert.deepEqual(await (await call('GET', '/admin/api/session', { cookie })).json(), { ok: true, import_enabled: true, tmdb_enabled: false });
-    assert.deepEqual((await (await call('GET', '/admin/api/drafts', { cookie })).json()).drafts, [{ id: 1 }]);
+    const queue = await (await call('GET', '/admin/api/drafts', { cookie })).json();
+    assert.deepEqual([queue.drafts.length, queue.drafts[0].id, queue.drafts[0].triage.level, queue.batch.running], [1, 1, 'red', false]);
     assert.deepEqual(calls.find(([n]) => n === 'listDrafts'), ['listDrafts', 'new']);
     assert.equal((await call('POST', '/admin/api/drafts/7/reject', { cookie, origin: 'https://evil.example', body: {} })).status, 403);
     assert.equal((await call('GET', '/admin/api/nope', { cookie })).status, 404);
@@ -180,5 +182,56 @@ test('статика закрытой части: только известны�
     for (const p of ['/admin/../package.json', '/admin/%2e%2e/package.json', '/admin/..%2fserver.js', '/admin/.env', '/admin/nope.js']) {
       assert.equal((await call('GET', p, { origin: null })).status, 404, p);
     }
+  });
+});
+
+const cleanDraft = () => ({ canonical_url: 'https://www.Example.com/best', payload: { complete: true, match: { auto: 2, ambiguous: 0, unmatched: 0 }, page: { site_name: 'Example' },
+  lists: [{ title: 'Top 2', category: 'series', ranking_year: 2026, kind: 'editorial', author: null, rank_type: 'ranked', checks: { has_entries: { ok: true } },
+    entries: [{ raw_title: 'A', entry_type: 'main', source_rank: 1, season_number: 2, match: { status: 'auto', work: { tmdb_type: 'tv', tmdb_id: 5 } } },
+      { raw_title: 'B', entry_type: 'hm', source_rank: null, season_number: null, match: { status: 'auto', work: { work_id: 9, tmdb_type: 'tv', tmdb_id: 6 } } }] }] } });
+
+test('светофор: зелёный только без единого вопроса; жёлтый — подсказки; красный — пустые строки, проверки, нет группы', () => {
+  const g = { id: 3, name: 'Example' };
+  assert.equal(hostOf('https://www.Example.com/best'), 'example.com');
+  assert.deepEqual(triage(cleanDraft(), g), { level: 'green', yellow: 0, empty: 0, reasons: [], group_id: 3, group_name: 'Example' });
+  assert.deepEqual([triage(cleanDraft(), null).level, triage(cleanDraft(), null).reasons], ['red', ['новое издание: нужна группа']]);
+  const y = cleanDraft(); y.payload.lists[0].entries[0].match = { status: 'ambiguous', suggested: 5, candidates: [] };
+  assert.deepEqual([triage(y, g).level, triage(y, g).yellow], ['yellow', 1]);
+  const mutate = (fn) => { const d = cleanDraft(); fn(d.payload); return triage(d, g); };
+  assert.equal(mutate((p) => { p.lists[0].entries[1].match = { status: 'ambiguous', suggested: null }; }).empty, 1);
+  for (const fn of [(p) => { p.lists[0].entries[0].match = { status: 'unmatched' }; }, (p) => { p.lists[0].checks.x = { ok: false }; }, (p) => { p.complete = false; },
+    (p) => { p.lists = []; }, (p) => { p.lists[0].category = 'game'; }, (p) => { p.lists[0].ranking_year = null; }, (p) => { delete p.match; },
+    (p) => { p.lists[0].kind = 'personal'; }]) assert.equal(mutate(fn).level, 'red');
+  const d = decisionsFromDraft(cleanDraft(), 3).lists[0];
+  assert.deepEqual([d.group_id, d.order, d.entries[0], d.entries[1].work],
+    [3, 'ranked', { raw_title: 'A', entry_type: 'main', rank: 1, season_number: 2, work: { tmdb_type: 'tv', tmdb_id: 5 } }, { work_id: 9 }]);
+});
+
+test('пачка адресов разбирается в фоне; зелёный черновик подтверждается без тела, остальные — отказ', async () => {
+  const built = [];
+  const draftRow = cleanDraft();
+  const { deps, calls } = fakeDeps({
+    buildDraftImpl: async ({ url }) => { built.push(url); if (url.includes('bad')) { const e = new Error('HTTP 403'); e.name = 'FetchError'; e.code = 'http'; throw e; } return { payload: { lists: [] } }; },
+    store: { getDraft: () => draftRow, groupFor: () => ({ id: 3, name: 'Example' }), approveDraft: () => ({ lists: [11], rankings: [] }) },
+  });
+  deps.sql = Object.assign(async () => [{ id: 1 }], { json: (x) => x });
+  await withServer(deps, async (call) => {
+    const cookie = await login(call);
+    assert.equal((await call('POST', '/admin/api/drafts/batch', { cookie, body: { urls: [] } })).status, 400);
+    assert.equal((await call('POST', '/admin/api/drafts/batch', { cookie, body: { urls: ['http://127.0.0.1/x'] } })).status, 400);
+    const r = await call('POST', '/admin/api/drafts/batch', { cookie, body: { urls: ['https://a.example/1', 'https://a.example/bad', 'https://a.example/1'] } });
+    assert.deepEqual([r.status, (await r.json()).accepted], [202, 2]);
+    let b;
+    for (let i = 0; i < 50; i += 1) { b = (await (await call('GET', '/admin/api/batch', { cookie })).json()).batch; if (!b.running) break; await new Promise((res) => setTimeout(res, 10)); }
+    assert.deepEqual([b.total, b.done, b.failed.length, b.failed[0].url, built.length], [2, 2, 1, 'https://a.example/bad', 2]);
+    assert.match(b.failed[0].message, /не загрузилась/);
+
+    const ok = await call('POST', '/admin/api/drafts/5/approve-clean', { cookie, body: {} });
+    assert.deepEqual([ok.status, (await ok.json()).lists], [200, [11]]);
+    const sent = calls.find(([n]) => n === 'approveDraft');
+    assert.deepEqual([sent[1], sent[2].lists[0].group_id, sent[2].lists[0].entries.length], ['5', 3, 2]);
+    draftRow.payload.lists[0].entries[0].match = { status: 'ambiguous', suggested: 5 };
+    const no = await call('POST', '/admin/api/drafts/5/approve-clean', { cookie, body: {} });
+    assert.deepEqual([no.status, (await no.json()).error], [409, 'not_clean']);
   });
 });

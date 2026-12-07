@@ -2,6 +2,7 @@
 
 import { normalizeList } from '../import/normalize.js';
 import { titleKey } from '../match/match.js';
+import { hostOf } from './triage.js';
 
 export class AdminError extends Error {
   constructor(status, code, message) {
@@ -31,9 +32,23 @@ export function createStore(sql) {
     return sql`
       select id, origin, source_url, canonical_url, lists_count, all_ok, status, created_at,
              payload->'page'->>'title' as page_title, payload->'page'->>'site_name' as site_name,
-             payload->'match' as match
+             payload->'match' as match, payload
         from import_drafts where status = ${status}
        order by created_at desc limit 200`;
+  }
+
+  /** Группа для материала: по домену (запомнен при прошлых подтверждениях), иначе по названию сайта. */
+  async function groupFor(canonicalUrl, siteName) {
+    const host = hostOf(canonicalUrl);
+    if (host) {
+      const [g] = await sql`select g.id, g.name from group_domains d join voting_groups g on g.id = d.group_id where d.host = ${host}`;
+      if (g) return g;
+    }
+    if (typeof siteName === 'string' && siteName.trim()) {
+      const rows = await sql`select id, name from voting_groups where lower(name) = lower(${siteName.trim()}) limit 2`;
+      if (rows.length === 1) return rows[0];
+    }
+    return null;
   }
 
   async function getDraft(id) {
@@ -219,6 +234,11 @@ export function createStore(sql) {
                  values ('list_approved', ${list.id}, ${sql.json({ draft_id: Number(draft.id), revision_id: Number(rev.id), entries: norm.entries.length })})`;
         created.push(list.id);
       }
+      const host = hostOf(draft.canonical_url);
+      if (host && host.length >= 3 && host.length <= 253) {
+        await tx`insert into group_domains (host, group_id) values (${host}, ${decisions[0].group_id})
+                 on conflict (host) do update set group_id = excluded.group_id, updated_at = now()`;
+      }
       await tx`update import_drafts set status = 'resolved', resolved_at = now() where id = ${id}`;
       const seen = new Map();
       for (const d of decisions) seen.set(`${d.ranking_year}:${d.category}`, { year: d.ranking_year, category: d.category });
@@ -269,5 +289,5 @@ export function createStore(sql) {
     return w ?? null;
   }
 
-  return { listDrafts, getDraft, rejectDraft, listGroups, createGroup, approveDraft, listLists, withdrawList, restoreList, aliasLookup };
+  return { groupFor, listDrafts, getDraft, rejectDraft, listGroups, createGroup, approveDraft, listLists, withdrawList, restoreList, aliasLookup };
 }

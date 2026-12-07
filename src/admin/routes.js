@@ -6,6 +6,10 @@ import { secretMatches, parseCookies, sessionCookie, clearCookie, SESSION_COOKIE
 import { buildDraft, saveDraft } from '../import/pipeline.js';
 import { matchDraft } from '../match/match.js';
 import { recount, rankingKeys } from '../ranking/recount.js';
+import { triage, decisionsFromDraft } from './triage.js';
+import { checkUrl } from '../import/fetch.js';
+
+const BATCH_MAX = 25;
 
 const MAX_BODY = 512 * 1024;
 
@@ -56,6 +60,35 @@ export function createAdminApi(deps) {
     return { recounted: keys.length - failed, recount_failed: failed };
   }
 
+  async function importOne(input) {
+    const draft = await buildDraftImpl(input, { apiKey: config.anthropicApiKey, model: config.extractModel });
+    if (tmdb) await matchDraft(draft, { tmdb, alias: store.aliasLookup });
+    return saveDraft(sql, draft);
+  }
+  const withTriage = async (d) => triage(d, await store.groupFor(d.canonical_url, d.payload?.page?.site_name));
+  const fetchDetails = async (type, id) => {
+    if (!tmdb) throw new AdminError(503, 'tmdb_off', 'TMDB не настроен: произведение можно добавить только вручную');
+    return tmdb.details(type, id);
+  };
+
+  // Пакетный разбор идёт в фоне, по одному адресу. Состояние — в памяти процесса: после перезапуска
+  // сервиса недоразобранные адреса нужно отправить заново (готовые черновики уже в базе).
+  const batch = { running: false, total: 0, done: 0, current: null, failed: [], finished_at: null };
+  async function runBatch(urls) {
+    Object.assign(batch, { running: true, total: urls.length, done: 0, current: null, failed: [], finished_at: null });
+    for (const url of urls) {
+      batch.current = url;
+      try { await importOne({ url }); }
+      catch (err) {
+        const pub = publicError(err);
+        batch.failed.push({ url, message: pub?.body.message ?? 'внутренняя ошибка' });
+        if (!pub) log(`batch: import failed (${err?.name ?? 'Error'}${err?.code ? ` ${err.code}` : ''})`);
+      }
+      batch.done += 1;
+    }
+    Object.assign(batch, { running: false, current: null, finished_at: new Date().toISOString() });
+  }
+
   const json = (send, res, status, body, headers = {}) =>
     send(res, status, 'application/json; charset=utf-8', `${JSON.stringify(body)}\n`, headers);
 
@@ -100,28 +133,58 @@ export function createAdminApi(deps) {
         return true;
       }
 
-      if (route === 'GET /drafts') { json(send, res, 200, { ok: true, drafts: await store.listDrafts('new') }); return true; }
+      if (route === 'GET /drafts') {
+        const drafts = [];
+        for (const { payload, ...d } of await store.listDrafts('new')) drafts.push({ ...d, triage: await withTriage({ ...d, payload }) });
+        json(send, res, 200, { ok: true, drafts, batch });
+        return true;
+      }
+      if (route === 'GET /batch') { json(send, res, 200, { ok: true, batch }); return true; }
+      if (route === 'POST /drafts/batch') {
+        if (!config.anthropicApiKey) throw new AdminError(503, 'import_off', 'импорт выключен: не задан ANTHROPIC_API_KEY');
+        if (batch.running) throw new AdminError(409, 'batch_running', 'предыдущая пачка ещё разбирается');
+        const body = await readJson(req);
+        if (!Array.isArray(body.urls) || body.urls.length === 0) throw new AdminError(400, 'urls', 'нужен список адресов');
+        if (body.urls.length > BATCH_MAX) throw new AdminError(400, 'urls', `не больше ${BATCH_MAX} адресов за раз`);
+        const urls = [];
+        for (const u of body.urls) {
+          if (typeof u !== 'string') throw new AdminError(400, 'urls', 'адрес должен быть строкой');
+          let href;
+          try { href = checkUrl(u.trim()).href; } catch { throw new AdminError(400, 'urls', `не похоже на адрес: ${u.slice(0, 80)}`); }
+          if (!urls.includes(href)) urls.push(href);
+        }
+        runBatch(urls).catch(() => { batch.running = false; });
+        json(send, res, 202, { ok: true, accepted: urls.length });
+        return true;
+      }
 
       if (route === 'POST /drafts') {
         if (!config.anthropicApiKey) throw new AdminError(503, 'import_off', 'импорт выключен: не задан ANTHROPIC_API_KEY');
         const body = await readJson(req);
         if (typeof body.url !== 'string') throw new AdminError(400, 'url', 'нужен адрес источника');
         if (body.text !== undefined && typeof body.text !== 'string') throw new AdminError(400, 'text', 'текст должен быть строкой');
-        const draft = await buildDraftImpl({ url: body.url, text: body.text }, { apiKey: config.anthropicApiKey, model: config.extractModel });
-        if (tmdb) await matchDraft(draft, { tmdb, alias: store.aliasLookup });
-        json(send, res, 200, { ok: true, ...(await saveDraft(sql, draft)) });
+        json(send, res, 200, { ok: true, ...(await importOne({ url: body.url, text: body.text })) });
         return true;
       }
 
       let m;
-      if ((m = /^GET \/drafts\/(\d{1,12})$/.exec(route))) { json(send, res, 200, { ok: true, draft: await store.getDraft(m[1]) }); return true; }
+      if ((m = /^GET \/drafts\/(\d{1,12})$/.exec(route))) {
+        const draft = await store.getDraft(m[1]);
+        json(send, res, 200, { ok: true, draft, triage: await withTriage(draft) });
+        return true;
+      }
+      // Зелёный черновик — в зачёт без правок. Светофор пересчитывается здесь же: кнопка в очереди могла устареть.
+      if ((m = /^POST \/drafts\/(\d{1,12})\/approve-clean$/.exec(route))) {
+        const draft = await store.getDraft(m[1]);
+        const t = await withTriage(draft);
+        if (t.level !== 'green') throw new AdminError(409, 'not_clean', `черновик нужно открыть: ${t.reasons.join('; ') || 'есть позиции по подсказке'}`);
+        const done = await store.approveDraft(m[1], decisionsFromDraft(draft, t.group_id), fetchDetails);
+        json(send, res, 200, { ok: true, lists: done.lists, ...(await recountAll(done.rankings)) });
+        return true;
+      }
       if ((m = /^POST \/drafts\/(\d{1,12})\/reject$/.exec(route))) { await store.rejectDraft(m[1]); json(send, res, 200, { ok: true }); return true; }
       if ((m = /^POST \/drafts\/(\d{1,12})\/approve$/.exec(route))) {
         const body = await readJson(req);
-        const fetchDetails = async (type, id) => {
-          if (!tmdb) throw new AdminError(503, 'tmdb_off', 'TMDB не настроен: произведение можно добавить только вручную');
-          return tmdb.details(type, id);
-        };
         const done = await store.approveDraft(m[1], body, fetchDetails);
         json(send, res, 200, { ok: true, lists: done.lists, ...(await recountAll(done.rankings)) });
         return true;

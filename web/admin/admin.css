@@ -56,3 +56,16 @@ td.w select { width: 100%; max-width: 380px; }
 .checks { margin: 8px 0 10px; }
 .off { opacity: .5; }
 @media (max-width: 720px) { th.h, td.h { display: none; } main { padding: 12px 10px 80px; } }
+
+/* очередь со светофором */
+textarea.urls { min-height: 0; font: inherit; }
+.card.draft { display: flex; gap: 12px; align-items: center; }
+.card.draft .grow { flex: 1; min-width: 0; }
+.card.draft.green { border-left: 4px solid #3f8f4f; }
+.card.draft.yellow { border-left: 4px solid #d9a21b; }
+.card.draft.red { border-left: 4px solid #c8463a; }
+.light { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+.light.green { background: #3f8f4f; }
+.light.yellow { background: #d9a21b; }
+.light.red { background: #c8463a; }
+.msg ul { margin: 6px 0 0; padding-left: 18px; }

@@ -82,6 +82,7 @@ function shell(...content) {
 }
 
 async function render() {
+  clearTimeout(pollTimer);
   try {
     if (state.tab === 'lists') return await renderLists();
     return await renderQueue();
@@ -92,19 +93,31 @@ async function render() {
 
 // ---------- очередь ----------
 
+const LEVELS = { green: 'можно в зачёт', yellow: 'проверить подсказки', red: 'нужно открыть' };
+let pollTimer = null;
+
 async function renderQueue(note) {
-  const { drafts } = await api('GET', '/drafts');
-  const url = h('input', { type: 'url', placeholder: 'https://…', required: true });
+  clearTimeout(pollTimer);
+  const { drafts, batch } = await api('GET', '/drafts');
+  const urls = h('textarea', { class: 'urls', rows: 3, required: true, placeholder: 'https://…\nМожно несколько адресов, по одному в строке.', 'aria-label': 'Адреса материалов' });
   const text = h('textarea', { placeholder: 'Текст материала целиком: для страниц с подпиской, галерей и всего, что не загрузилось по адресу.' });
-  const textWrap = h('div', { hidden: true }, h('p', { class: 'small muted' }, 'Адрес источника всё равно нужен: он станет ссылкой на первоисточник.'), text);
-  const btn = h('button', { class: 'primary', type: 'submit', disabled: !state.session.import_enabled }, 'Разобрать');
+  const textWrap = h('div', { hidden: true }, h('p', { class: 'small muted' }, 'Текст можно вставить только для одного адреса. Адрес всё равно нужен: он станет ссылкой на первоисточник.'), text);
+  const btn = h('button', { class: 'primary', type: 'submit', disabled: !state.session.import_enabled || batch.running }, 'Разобрать');
   const status = h('div');
   const form = h('form', { class: 'card', onsubmit: async (e) => {
     e.preventDefault();
+    const list = [...new Set(urls.value.split(/\s+/).map((x) => x.trim()).filter(Boolean))];
+    if (list.length === 0) return;
     btn.disabled = true;
-    status.replaceChildren(msg('warn', 'Загружаю страницу и разбираю список. Обычно это 20–60 секунд.'));
     try {
-      const r = await api('POST', '/drafts', { url: url.value.trim(), text: textWrap.hidden ? undefined : text.value });
+      if (list.length > 1) {
+        if (!textWrap.hidden && text.value.trim()) throw new Error('Текст можно вставить только для одного адреса.');
+        await api('POST', '/drafts/batch', { urls: list });
+        await renderQueue();
+        return;
+      }
+      status.replaceChildren(msg('warn', 'Загружаю страницу и разбираю список. Обычно это 20–60 секунд.'));
+      const r = await api('POST', '/drafts', { url: list[0], text: textWrap.hidden ? undefined : text.value });
       await renderDraft(r.id, r.duplicate ? 'Этот материал уже был разобран: открыт существующий черновик.' : null);
     } catch (err) {
       btn.disabled = false;
@@ -113,28 +126,62 @@ async function renderQueue(note) {
       if (err.code?.startsWith('fetch_')) textWrap.hidden = false;
     }
   } },
-    h('h2', {}, 'Новый список'),
-    h('div', { class: 'row' }, h('label', { class: 'grow' }, 'Адрес материала', url), btn,
+    h('h2', {}, 'Новые списки'),
+    h('div', { class: 'row' }, h('label', { class: 'grow' }, 'Адреса материалов', urls), btn,
       h('button', { type: 'button', onclick: () => { textWrap.hidden = !textWrap.hidden; } }, 'Вставить текст')),
     textWrap, status,
     state.session.import_enabled ? null : msg('warn', 'Импорт выключен: в переменных сервиса нет ANTHROPIC_API_KEY.'),
     state.session.tmdb_enabled ? null : msg('warn', 'TMDB не настроен: произведения придётся добавлять вручную.'));
 
-  const items = drafts.map((d) => {
-    const m = d.match;
-    return h('div', { class: 'card' }, h('button', { class: 'link draft-item', onclick: () => renderDraft(d.id) },
-      h('b', {}, d.page_title ?? d.canonical_url),
-      h('span', { class: 'small muted' }, `${d.site_name ?? new URL(d.canonical_url).hostname} · ${fmtDate(d.created_at)}`)),
-    h('div', { class: 'checks' },
-      h('span', { class: 'badge' }, `списков: ${d.lists_count}`),
-      h('span', { class: `badge ${d.all_ok ? 'ok' : 'warn'}` }, d.all_ok ? 'проверки пройдены' : 'есть замечания'),
-      m ? h('span', { class: `badge ${m.ambiguous + m.unmatched ? 'warn' : 'ok'}` }, `тайтлы: ${m.auto} сами, ${m.ambiguous + m.unmatched} вручную`) : null));
+  // пачка: пока идёт — обновляем очередь; когда закончилась — показываем, что не разобралось
+  let batchBox = null;
+  if (batch.running) {
+    batchBox = msg('warn', `Разбираю пачку: готово ${batch.done} из ${batch.total}. Страница обновляется сама, черновики появляются ниже.`);
+    const tick = () => { pollTimer = setTimeout(() => {
+      if (!urls.isConnected) return;
+      if (urls.value.trim() || !textWrap.hidden) { tick(); return; }
+      renderQueue().catch(() => {});
+    }, 5000); };
+    tick();
+  } else if (batch.failed.length > 0) {
+    batchBox = h('div', { class: 'msg bad' }, `Из последней пачки не разобралось: ${batch.failed.length} из ${batch.total}.`,
+      h('ul', {}, batch.failed.map((f) => h('li', {}, extLink(f.url), ` — ${f.message}`))));
+  }
+
+  const order = { green: 0, yellow: 1, red: 2 };
+  const sorted = [...drafts].sort((a, b) => order[a.triage.level] - order[b.triage.level]);
+  const green = sorted.filter((d) => d.triage.level === 'green');
+  const approveClean = async (d) => api('POST', `/drafts/${d.id}/approve-clean`, {});
+
+  const items = sorted.map((d) => {
+    const t = d.triage;
+    const why = t.level === 'red' ? t.reasons.join('; ') : t.level === 'yellow' ? `подставлено по подсказке: ${t.yellow}` : `все позиции сопоставлены, группа: ${t.group_name}`;
+    const quick = t.level === 'green' ? h('button', { class: 'primary', onclick: async () => {
+      quick.disabled = true;
+      try { const r = await approveClean(d); await renderQueue(`«${d.page_title ?? d.canonical_url}»: в зачёт ушло списков: ${r.lists.length}.`); }
+      catch (err) { await renderQueue().catch(() => {}); shellNote(err.message); }
+    } }, 'В зачёт') : null;
+    return h('div', { class: `card draft ${t.level}` },
+      h('span', { class: `light ${t.level}`, role: 'img', 'aria-label': LEVELS[t.level] }),
+      h('div', { class: 'grow' },
+        h('button', { class: 'link draft-item', onclick: () => renderDraft(d.id) }, h('b', {}, d.page_title ?? d.canonical_url)),
+        h('div', { class: 'small muted' }, `${d.site_name ?? new URL(d.canonical_url).hostname} · списков: ${d.lists_count} · ${fmtDate(d.created_at)}`),
+        h('div', { class: 'small' }, h('b', {}, LEVELS[t.level]), `: ${why}`)),
+      quick ?? h('button', { onclick: () => renderDraft(d.id) }, 'Открыть'));
   });
 
-  shell(note ? msg('ok', note) : null, form,
-    h('h2', {}, `Ждут решения: ${drafts.length}`),
+  const allBtn = green.length > 1 ? h('button', { onclick: async () => {
+    allBtn.disabled = true;
+    let ok = 0; const failed = [];
+    for (const d of green) { try { await approveClean(d); ok += 1; } catch (err) { failed.push(`${d.page_title ?? d.canonical_url}: ${err.message}`); } }
+    await renderQueue(`Подтверждено черновиков: ${ok}.${failed.length ? ` Не прошли: ${failed.join(' | ')}` : ''}`);
+  } }, `Все зелёные в зачёт (${green.length})`) : null;
+
+  shell(note ? msg('ok', note) : null, form, batchBox,
+    h('div', { class: 'row' }, h('h2', {}, `Ждут решения: ${drafts.length}`), allBtn),
     drafts.length ? items : h('p', { class: 'muted' }, 'Очередь пуста.'));
 }
+function shellNote(text) { app.querySelector('.bar')?.after(msg('bad', text)); }
 
 // ---------- черновик ----------
 
@@ -168,14 +215,15 @@ function entryModel(e) {
 }
 
 async function renderDraft(id, note) {
-  const [{ draft }, { groups }] = await Promise.all([api('GET', `/drafts/${id}`), api('GET', '/groups')]);
+  clearTimeout(pollTimer);
+  const [{ draft, triage }, { groups }] = await Promise.all([api('GET', `/drafts/${id}`), api('GET', '/groups')]);
   state.groups = groups;
   const p = draft.payload;
   const host = (() => { try { return new URL(draft.canonical_url).hostname.replace(/^www\./, ''); } catch { return ''; } })();
   const site = (p.page?.site_name ?? '').toLowerCase();
 
   // --- группа: одна на материал ---
-  const guess = groups.find((g) => site && g.name.toLowerCase() === site) ?? null;
+  const guess = groups.find((g) => String(g.id) === String(triage?.group_id)) ?? groups.find((g) => site && g.name.toLowerCase() === site) ?? null;
   const groupSel = h('select', { 'aria-label': 'Группа' });
   const fillGroups = (selected) => {
     groupSel.replaceChildren(h('option', { value: '' }, '— выберите —'),
@@ -328,7 +376,9 @@ async function renderDraft(id, note) {
       groupForm),
     p.lists.length === 0 ? msg('warn', 'Списков в материале не найдено.') : lists.map((x) => x.card),
     h('div', { class: 'actions' }, draft.status === 'new' ? [approve, reject] : null, status));
-  window.scrollTo(0, 0);
+  // Сразу к первой строке, которая требует решения.
+  const first = app.querySelector('tr.miss, tr.flag');
+  if (first) first.scrollIntoView({ block: 'center' }); else window.scrollTo(0, 0);
 }
 
 // ---------- списки в зачёте ----------
