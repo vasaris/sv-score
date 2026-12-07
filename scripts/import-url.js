@@ -34,5 +34,6 @@ try {
   }
 } catch (err) {
   console.error(`импорт не удался (${err?.name ?? 'Error'} ${err?.code ?? ''}): ${err?.name === 'FetchError' || err?.name === 'ExtractError' ? err.message : 'внутренняя ошибка'}`);
+  if (err?.apiMessage) console.error(`сообщение API: ${err.apiMessage}`);
   process.exit(1);
 }

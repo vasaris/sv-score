@@ -1,8 +1,8 @@
 // Извлечение списков из текста страницы моделью. Текст страницы — недоверенные данные:
-// у модели один инструмент (вернуть структуру), ни секретов, ни действий у неё нет,
+// у модели нет ни инструментов, ни секретов, ни действий — только ответ по заданной JSON-схеме,
 // а результат проходит проверки (checks.js) и ручное подтверждение.
 
-export const EXTRACTION_SCHEMA_VERSION = 'x1';
+export const EXTRACTION_SCHEMA_VERSION = 'x2';
 
 export class ExtractError extends Error {
   constructor(code, message) {
@@ -29,10 +29,9 @@ const SYSTEM = `Ты извлекаешь итоговые списки года
 10. complete: false, если текст обрывается, список явно продолжается на следующей странице или закрыт подпиской. Тогда верни то, что видно, и объясни в notes.
 11. Если на странице нет итогового списка года — верни пустой lists и объясни в notes.`;
 
-const TOOL = Object.freeze({
-  name: 'submit_lists',
-  description: 'Вернуть списки, извлечённые из страницы.',
-  input_schema: {
+// Структурированный вывод (output_config.format): ответ — JSON строго по схеме.
+// Принудительный вызов инструмента (tool_choice tool/any) новые модели отклоняют с 400.
+const SCHEMA = Object.freeze({
     type: 'object',
     additionalProperties: false,
     required: ['lists', 'complete', 'notes'],
@@ -71,7 +70,6 @@ const TOOL = Object.freeze({
         },
       },
     },
-  },
 });
 
 export function buildRequest({ model, page }) {
@@ -88,8 +86,7 @@ export function buildRequest({ model, page }) {
     model,
     max_tokens: 16000,
     system: SYSTEM,
-    tools: [TOOL],
-    tool_choice: { type: 'tool', name: TOOL.name },
+    output_config: { format: { type: 'json_schema', schema: SCHEMA } },
     messages: [{ role: 'user', content: `${head}\n\n<page>\n${body}\n</page>` }],
   };
 }
@@ -102,7 +99,11 @@ export function validateExtraction(x) {
   const str = (v) => typeof v === 'string' && v.trim().length > 0;
   const intOrNull = (v) => v === null || v === undefined || Number.isInteger(v);
   if (x.lists.length > 60) bad('слишком много списков');
+  // Регистр значений перечислений структурированный вывод не гарантирует — приводим сами.
+  const lower = (o, k) => { if (typeof o?.[k] === 'string') o[k] = o[k].toLowerCase(); };
   for (const l of x.lists) {
+    lower(l, 'category'); lower(l, 'kind'); lower(l, 'rank_type');
+    if (Array.isArray(l.entries)) for (const e of l.entries) lower(e, 'entry_type');
     if (!str(l.title)) bad('список без названия');
     if (!['film', 'series', 'game', 'other'].includes(l.category)) bad('категория');
     if (!['editorial', 'personal'].includes(l.kind)) bad('kind');
@@ -136,16 +137,29 @@ export async function extractLists({ apiKey, model, page, fetchImpl = fetch, tim
     throw new ExtractError(err?.name === 'TimeoutError' ? 'timeout' : 'network', 'модель недоступна');
   }
   if (!res.ok) {
-    // Тело ошибки API в сообщение не идёт: в нём может быть эхо запроса.
-    throw new ExtractError(res.status === 429 || res.status >= 500 ? 'retryable' : 'api_error', `ответ API ${res.status}`);
+    // Из тела ошибки берутся только тип и короткое сообщение API (ключа и текста страницы в них нет).
+    let apiType = null;
+    let apiMessage = null;
+    try {
+      const body = await res.json();
+      if (typeof body?.error?.type === 'string') apiType = body.error.type.slice(0, 60);
+      if (typeof body?.error?.message === 'string') apiMessage = body.error.message.replace(/\s+/g, ' ').slice(0, 300);
+    } catch { /* тело не JSON */ }
+    const err = new ExtractError(res.status === 429 || res.status >= 500 ? 'retryable' : 'api_error',
+      `ответ API ${res.status}${apiType ? ` (${apiType})` : ''}`);
+    err.apiMessage = apiMessage;
+    throw err;
   }
   let data;
   try { data = await res.json(); } catch { throw new ExtractError('bad_shape', 'ответ API не JSON'); }
   if (data.stop_reason === 'max_tokens') throw new ExtractError('truncated', 'ответ модели обрезан по длине');
-  const call = Array.isArray(data.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === TOOL.name) : null;
-  if (!call) throw new ExtractError('bad_shape', 'модель не вернула структуру');
+  if (data.stop_reason === 'refusal') throw new ExtractError('refused', 'модель отказалась разбирать страницу');
+  const block = Array.isArray(data.content) ? data.content.find((c) => c.type === 'text' && typeof c.text === 'string') : null;
+  if (!block) throw new ExtractError('bad_shape', 'модель не вернула структуру');
+  let parsed;
+  try { parsed = JSON.parse(block.text); } catch { throw new ExtractError('bad_shape', 'ответ модели не JSON'); }
   return {
-    result: validateExtraction(call.input),
+    result: validateExtraction(parsed),
     usage: { input_tokens: data.usage?.input_tokens ?? 0, output_tokens: data.usage?.output_tokens ?? 0 },
     model: data.model ?? model,
   };
