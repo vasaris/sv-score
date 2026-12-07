@@ -193,10 +193,12 @@ const cleanDraft = () => ({ canonical_url: 'https://www.Example.com/best', paylo
 test('светофор: зелёный только без единого вопроса; жёлтый — подсказки; красный — пустые строки, проверки, нет группы', () => {
   const g = { id: 3, name: 'Example' };
   assert.equal(hostOf('https://www.Example.com/best'), 'example.com');
-  assert.deepEqual(triage(cleanDraft(), g), { level: 'green', yellow: 0, empty: 0, reasons: [], group_id: 3, group_name: 'Example' });
+  assert.deepEqual(triage(cleanDraft(), g), { level: 'green', yellow: 0, empty: 0, reasons: [], notes: [], group_id: 3, group_name: 'Example' });
   assert.deepEqual([triage(cleanDraft(), null).level, triage(cleanDraft(), null).reasons], ['red', ['новое издание: нужна группа']]);
   const y = cleanDraft(); y.payload.lists[0].entries[0].match = { status: 'ambiguous', suggested: 5, candidates: [] };
   assert.deepEqual([triage(y, g).level, triage(y, g).yellow], ['yellow', 1]);
+  const u = cleanDraft(); u.payload.lists[0].rank_type = 'unranked';
+  assert.deepEqual([triage(u, g).level, triage(u, g).notes.length], ['yellow', 1]);
   const mutate = (fn) => { const d = cleanDraft(); fn(d.payload); return triage(d, g); };
   assert.equal(mutate((p) => { p.lists[0].entries[1].match = { status: 'ambiguous', suggested: null }; }).empty, 1);
   for (const fn of [(p) => { p.lists[0].entries[0].match = { status: 'unmatched' }; }, (p) => { p.lists[0].checks.x = { ok: false }; }, (p) => { p.complete = false; },

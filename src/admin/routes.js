@@ -177,7 +177,7 @@ export function createAdminApi(deps) {
       if ((m = /^POST \/drafts\/(\d{1,12})\/approve-clean$/.exec(route))) {
         const draft = await store.getDraft(m[1]);
         const t = await withTriage(draft);
-        if (t.level !== 'green') throw new AdminError(409, 'not_clean', `черновик нужно открыть: ${t.reasons.join('; ') || 'есть позиции по подсказке'}`);
+        if (t.level !== 'green') throw new AdminError(409, 'not_clean', `черновик нужно открыть: ${[...t.reasons, ...t.notes].join('; ')}`);
         const done = await store.approveDraft(m[1], decisionsFromDraft(draft, t.group_id), fetchDetails);
         json(send, res, 200, { ok: true, lists: done.lists, ...(await recountAll(done.rankings)) });
         return true;

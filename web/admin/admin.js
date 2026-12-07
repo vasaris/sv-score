@@ -155,7 +155,7 @@ async function renderQueue(note) {
 
   const items = sorted.map((d) => {
     const t = d.triage;
-    const why = t.level === 'red' ? t.reasons.join('; ') : t.level === 'yellow' ? `подставлено по подсказке: ${t.yellow}` : `все позиции сопоставлены, группа: ${t.group_name}`;
+    const why = t.level === 'red' ? t.reasons.join('; ') : t.level === 'yellow' ? t.notes.join('; ') : `все позиции сопоставлены, группа: ${t.group_name}`;
     const quick = t.level === 'green' ? h('button', { class: 'primary', onclick: async () => {
       quick.disabled = true;
       try { const r = await approveClean(d); await renderQueue(`«${d.page_title ?? d.canonical_url}»: в зачёт ушло списков: ${r.lists.length}.`); }
@@ -286,6 +286,7 @@ async function renderDraft(id, note) {
         } }, 'Найти'), res);
 
       const rank = h('input', { type: 'number', min: 1, max: 1000, value: e.rank ?? '', 'aria-label': 'Место', onchange: () => { e.rank = rank.value === '' ? null : Number(rank.value); } });
+      e.rankInput = rank;
       const type = h('select', { 'aria-label': 'Тип позиции', onchange: () => { e.entry_type = type.value; refresh(); } },
         h('option', { value: 'main', selected: e.entry_type === 'main' }, 'основная'), h('option', { value: 'hm', selected: e.entry_type === 'hm' }, 'упоминание'));
       const title = h('input', { value: e.raw_title, 'aria-label': 'Название', onchange: () => { e.raw_title = title.value; } });
@@ -311,6 +312,13 @@ async function renderDraft(id, note) {
     const field = (label, el, grow) => h('label', { class: grow ? 'grow' : '' }, label, el);
     const bind = (el, key, cast = (v) => v) => { el.addEventListener('change', () => { model[key] = cast(el.value); }); return el; };
     const opt = (v, t, cur) => h('option', { value: v, selected: v === cur }, t);
+    const orderSel = bind(h('select', {}, opt('ranked', 'с местами', model.order), opt('unranked', 'без мест', model.order)), 'order');
+    // Номера есть на странице, но в разбор не попали: места проставляются по порядку строк.
+    const number = (countdown) => {
+      const main = model.entries.filter((e) => !e.removed && e.entry_type === 'main');
+      main.forEach((e, i) => { e.rank = countdown ? main.length - i : i + 1; e.rankInput.value = e.rank; });
+      model.order = 'ranked'; orderSel.value = 'ranked';
+    };
     const card = h('section', { class: `card${model.include ? '' : ' off'}` });
     const include = h('input', { type: 'checkbox', checked: model.include, onchange: () => { model.include = include.checked; card.classList.toggle('off', !model.include); } });
     card.append(
@@ -322,13 +330,16 @@ async function renderDraft(id, note) {
       h('div', { class: 'row' },
         field('Чей список', bind(h('select', {}, opt('editorial', 'редакции', model.kind), opt('personal', 'личный', model.kind)), 'kind')),
         field('Автор (для личного)', bind(h('input', { value: model.author }), 'author'), true),
-        field('Порядок', bind(h('select', {}, opt('ranked', 'с местами', model.order), opt('unranked', 'без мест', model.order)), 'order')),
+        field('Порядок', orderSel),
         field('Охват', bind(h('select', {}, opt('general', 'общий', 'general'), opt('international', 'международное', ''), opt('genre', 'жанровый', ''), opt('regional', 'региональный', ''), opt('other', 'другое', '')), 'list_scope'))),
       h('div', { class: 'checks' },
         failed.length === 0 ? h('span', { class: 'badge ok' }, 'проверки пройдены')
           : failed.map(([name, c]) => h('span', { class: 'badge bad', title: c.detail ?? '' }, `${CHECK_LABELS[name] ?? name}${c.detail ? `: ${c.detail}` : ''}`)),
         l.category !== 'film' && l.category !== 'series' ? h('span', { class: 'badge warn' }, `категория из разбора: ${l.category}`) : null,
         counter),
+      h('div', { class: 'row numbering' }, h('span', { class: 'small muted' }, 'Проставить места по порядку строк:'),
+        h('button', { type: 'button', onclick: () => number(false) }, 'сверху вниз, 1…N'),
+        h('button', { type: 'button', onclick: () => number(true) }, 'обратный отсчёт, N…1')),
       h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Место'), h('th', {}, 'Тип'), h('th', {}, 'Название в источнике'), h('th', { class: 'h' }, 'Сезон'), h('th', {}, 'Произведение'), h('th', {}, ''))), body));
     return { model, card };
   });

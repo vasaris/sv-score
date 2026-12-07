@@ -69,3 +69,5 @@ textarea.urls { min-height: 0; font: inherit; }
 .light.yellow { background: #d9a21b; }
 .light.red { background: #c8463a; }
 .msg ul { margin: 6px 0 0; padding-left: 18px; }
+.numbering { align-items: center; margin-bottom: 8px; }
+.numbering button { padding: 3px 10px; font-size: 13px; }

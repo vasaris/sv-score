@@ -1,6 +1,6 @@
 // Светофор черновика: можно ли подтвердить его не открывая.
 // green  — все проверки пройдены, каждая позиция сопоставлена однозначно, группа известна;
-// yellow — есть позиции, подставленные по подсказке: нужен взгляд;
+// yellow — есть позиции, подставленные по подсказке, или список разобран как «без мест»: нужен взгляд;
 // red    — есть пустые позиции, проваленные проверки или нечем подтверждать.
 
 export function hostOf(url) {
@@ -16,6 +16,7 @@ export function triage(draft, group) {
   const lists = Array.isArray(p.lists) ? p.lists : [];
   const red = [];
   let yellow = 0;
+  let unranked = 0;
   let empty = 0;
   if (lists.length === 0) red.push('списков не найдено');
   if (p.complete === false) red.push('текст страницы неполный');
@@ -26,6 +27,8 @@ export function triage(draft, group) {
     if (l.kind === 'personal' && !(typeof l.author === 'string' && l.author.trim())) red.push('у личного списка нет автора');
     const failed = Object.values(l.checks ?? {}).filter((c) => c && c.ok === false).length;
     if (failed > 0) red.push(`проверок не пройдено: ${failed}`);
+    // Номера мест на странице могут не попасть в текст (так было у IndieWire): список без мест всегда сверяется глазами.
+    if (l.rank_type === 'unranked') unranked += 1;
     for (const e of l.entries ?? []) {
       const m = e.match;
       if (m?.status === 'auto' && m.work) continue;
@@ -36,8 +39,11 @@ export function triage(draft, group) {
   if (empty > 0) red.push(`без произведения: ${empty}`);
   const reasons = [...new Set(red)];
   if (reasons.length === 0 && yellow === 0 && !group) reasons.push('новое издание: нужна группа');
-  const level = reasons.length > 0 ? 'red' : yellow > 0 ? 'yellow' : 'green';
-  return { level, yellow, empty, reasons, group_id: group ? Number(group.id) : null, group_name: group?.name ?? null };
+  const notes = [];
+  if (yellow > 0) notes.push(`подставлено по подсказке: ${yellow}`);
+  if (unranked > 0) notes.push('список без мест: сверьте порядок с первоисточником');
+  const level = reasons.length > 0 ? 'red' : notes.length > 0 ? 'yellow' : 'green';
+  return { level, yellow, empty, reasons, notes, group_id: group ? Number(group.id) : null, group_name: group?.name ?? null };
 }
 
 /** Решение по зелёному черновику — то же, что отправил бы модератор, не меняя ни одного поля. */
