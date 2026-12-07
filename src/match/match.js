@@ -15,7 +15,7 @@ export function titleKey(s) {
 export function stripSeason(title) {
   const t = String(title).trim();
   const cut = t
-    .replace(/[\s:,.–—-]*\(?(?<!\p{L})(?:season|series|сезон)\s*\d{1,2}\)?\s*$/iu, '')
+    .replace(/[\s:,.–—-]*\(?(?<!\p{L})(?:season|series|сезон)\s*(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\)?\s*$/iu, '')
     .replace(/[\s:,.–—-]*\(?\bS\d{1,2}\)?\s*$/u, '')
     .replace(/[\s:,.–—-]*\(?\d{1,2}(?:-?й)?\s+сезон\)?\s*$/iu, '')
     .replace(/[\s:,.–—-]*\(?\b(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|final)\s+season\)?\s*$/iu, '')

@@ -304,3 +304,12 @@ test('извлечённый список считается движком бе
   assert.equal(r.rows[0].score, 10);
   assert.equal(r.rows.find((x) => x.workId === 'Paper Kingdom').hmGroups, 1);
 });
+
+test('проверка названий не спотыкается о кавычки вокруг названия на странице', () => {
+  const page = htmlToText(fixture);
+  const list = normalizeList(reversedExtraction.lists[0]);
+  const first = list.entries[0].raw_title;
+  const quoted = { ...page, text: page.text.replace(first, `‘${first}’ Season 2`) };
+  list.entries[0].raw_title = `${first} Season 2`;
+  assert.equal(checkList(list, quoted, reversedExtraction).checks.titles_in_source.ok, true);
+});

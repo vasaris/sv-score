@@ -196,7 +196,7 @@ test('конфиг: токен TMDB необязателен, короткий A
 
 test('сезон в названии: поиск идёт по чистому названию сериала', async () => {
   for (const [raw, clean] of [['For All Mankind Season 5', 'For All Mankind'], ['The Lowdown Season 2', 'The Lowdown'], ['Slow Horses (Season 6)', 'Slow Horses'],
-    ['Industry: Season 4', 'Industry'], ['Hacks S5', 'Hacks'], ['Фарго, 5 сезон', 'Фарго'], ['Фарго. Сезон 5', 'Фарго'], ['The Bear — Final Season', 'The Bear'],
+    ['Industry: Season 4', 'Industry'], ['Hacks S5', 'Hacks'], ['Hacks Season Five', 'Hacks'], ['The Comeback Season Three', 'The Comeback'], ['Season One', 'Season One'], ['Фарго, 5 сезон', 'Фарго'], ['Фарго. Сезон 5', 'Фарго'], ['The Bear — Final Season', 'The Bear'],
     ['Season 2', 'Season 2'], ['Open Season', 'Open Season'], ['Station Eleven', 'Station Eleven'], ['Babylon 5', 'Babylon 5']]) assert.equal(stripSeason(raw), clean, raw);
   const queries = [];
   const tmdb = {

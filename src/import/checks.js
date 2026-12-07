@@ -16,7 +16,9 @@ export function checkList(list, page, extraction) {
   const checks = {};
   const set = (name, ok, detail = null) => { checks[name] = detail === null ? { ok } : { ok, detail }; };
   const main = list.entries.filter((e) => e.entry_type === 'main');
-  const hay = foldText(page.text);
+  // Сравнение без знаков препинания: страница пишет ‘Adults’ Season 2, позиция — Adults Season 2.
+  const loose = (x) => foldText(x).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const hay = loose(page.text);
 
   set('has_entries', main.length >= 3, `позиций: ${main.length}`);
 
@@ -24,7 +26,7 @@ export function checkList(list, page, extraction) {
   else set('declared_size', main.length === list.declared_size, `заявлено ${list.declared_size}, извлечено ${main.length}`);
 
   const missing = main.concat(list.entries.filter((e) => e.entry_type === 'hm'))
-    .filter((e) => !hay.includes(foldText(e.raw_title))).map((e) => e.raw_title);
+    .filter((e) => !hay.includes(loose(e.raw_title))).map((e) => e.raw_title);
   set('titles_in_source', missing.length === 0, missing.length ? `нет в тексте: ${missing.slice(0, 5).join('; ')}` : null);
 
   const seen = new Map();
