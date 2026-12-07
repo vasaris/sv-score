@@ -172,6 +172,13 @@ test('закрытая часть на настоящей базе: импорт
     assert.equal((await sql`select count(*)::int as n from ranking_current`)[0].n, 3);
     assert.deepEqual((await sql`select action from audit_log order by id`).map((r) => r.action), ['draft_rejected', 'list_approved', 'list_approved', 'list_withdrawn', 'list_restored']);
 
+    // материал со снятым списком можно разобрать заново; пока список в зачёте — нельзя
+    assert.equal((await call('POST', '/admin/api/drafts', { url: 'https://weekly.example/tv/best-tv-shows-2026/' })).body.duplicate, true);
+    assert.equal((await call('POST', `/admin/api/lists/${listId}/withdraw`, {})).status, 200);
+    const redo = await call('POST', '/admin/api/drafts', { url: 'https://weekly.example/tv/best-tv-shows-2026/' });
+    assert.equal(redo.body.duplicate, false);
+    assert.equal((await sql`select status from import_drafts where id = ${redo.body.id}`)[0].status, 'new');
+
     // выход гасит сессию в базе
     await call('POST', '/admin/api/logout', {});
     assert.equal((await sql`select count(*)::int as n from admin_sessions`)[0].n, 0);

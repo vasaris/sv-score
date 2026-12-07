@@ -67,7 +67,8 @@ export async function buildDraft(input, deps) {
 
 /**
  * Сохранить черновик. Тот же текст той же версией извлечения — не новый черновик.
- * Исключение — отклонённый: повторный разбор заменяет его и возвращает в очередь.
+ * Исключения: отклонённый черновик и подтверждённый, все списки которого сняты с зачёта, —
+ * повторный разбор заменяет его и возвращает в очередь.
  */
 export async function saveDraft(sql, draft) {
   const rows = await sql`
@@ -78,6 +79,9 @@ export async function saveDraft(sql, draft) {
       set payload = excluded.payload, lists_count = excluded.lists_count, all_ok = excluded.all_ok,
           origin = excluded.origin, source_url = excluded.source_url, status = 'new', resolved_at = null, created_at = now()
       where import_drafts.status = 'rejected'
+         or (import_drafts.status = 'resolved' and not exists (
+               select 1 from list_revisions r join lists l on l.id = r.list_id
+                where r.draft_id = import_drafts.id and l.status = 'approved'))
     returning id`;
   if (rows.length > 0) return { id: rows[0].id, duplicate: false };
   const [existing] = await sql`

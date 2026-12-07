@@ -23,7 +23,13 @@ export function checkList(list, page, extraction) {
   set('has_entries', main.length >= 3, `позиций: ${main.length}`);
 
   if (list.declared_size === null) set('declared_size', true, 'материал размер не заявляет');
-  else set('declared_size', main.length === list.declared_size, `заявлено ${list.declared_size}, извлечено ${main.length}`);
+  else {
+    // «Топ-10» с ничьёй содержит больше десяти названий: тогда сходиться должно число занятых мест.
+    const places = new Set(main.map((e) => e.source_rank));
+    const tied = main.length > list.declared_size && !places.has(null) && places.size === list.declared_size;
+    set('declared_size', main.length === list.declared_size || tied,
+      tied ? `заявлено ${list.declared_size}, названий ${main.length}: есть общие места` : `заявлено ${list.declared_size}, извлечено ${main.length}`);
+  }
 
   const missing = main.concat(list.entries.filter((e) => e.entry_type === 'hm'))
     .filter((e) => !hay.includes(loose(e.raw_title))).map((e) => e.raw_title);

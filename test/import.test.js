@@ -313,3 +313,11 @@ test('проверка названий не спотыкается о кавы�
   list.entries[0].raw_title = `${first} Season 2`;
   assert.equal(checkList(list, quoted, reversedExtraction).checks.titles_in_source.ok, true);
 });
+
+test('заявленный размер: ничья на одном месте не считается расхождением', () => {
+  const page = htmlToText(fixture);
+  const list = normalizeList(reversedExtraction.lists[0]);
+  const extra = { ...list.entries.find((e) => e.entry_type === 'main' && e.source_rank === 5) };
+  assert.equal(checkList({ ...list, entries: [...list.entries, extra] }, page, reversedExtraction).checks.declared_size.ok, true);
+  assert.equal(checkList({ ...list, entries: [...list.entries, { ...extra, source_rank: 6 }] }, page, reversedExtraction).checks.declared_size.ok, false);
+});
