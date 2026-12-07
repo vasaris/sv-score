@@ -65,13 +65,19 @@ export async function buildDraft(input, deps) {
   };
 }
 
-/** Сохранить черновик. Тот же текст той же версией извлечения — не новый черновик. */
+/**
+ * Сохранить черновик. Тот же текст той же версией извлечения — не новый черновик.
+ * Исключение — отклонённый: повторный разбор заменяет его и возвращает в очередь.
+ */
 export async function saveDraft(sql, draft) {
   const rows = await sql`
     insert into import_drafts (origin, source_url, canonical_url, content_hash, extraction_version, lists_count, all_ok, payload)
     values (${draft.origin}, ${draft.source_url}, ${draft.canonical_url}, ${draft.content_hash},
             ${draft.extraction_version}, ${draft.payload.lists.length}, ${draft.all_ok}, ${sql.json(draft.payload)})
-    on conflict (canonical_url, content_hash, extraction_version) do nothing
+    on conflict (canonical_url, content_hash, extraction_version) do update
+      set payload = excluded.payload, lists_count = excluded.lists_count, all_ok = excluded.all_ok,
+          origin = excluded.origin, source_url = excluded.source_url, status = 'new', resolved_at = null, created_at = now()
+      where import_drafts.status = 'rejected'
     returning id`;
   if (rows.length > 0) return { id: rows[0].id, duplicate: false };
   const [existing] = await sql`

@@ -70,6 +70,11 @@ test('закрытая часть на настоящей базе: импорт
     const imp = await call('POST', '/admin/api/drafts', { url: 'https://weekly.example/tv/best-tv-shows-2026/?utm=1' });
     assert.deepEqual([imp.status, imp.body.duplicate], [200, false]);
     assert.equal((await call('POST', '/admin/api/drafts', { url: 'https://weekly.example/tv/best-tv-shows-2026/' })).body.duplicate, true);
+    // отклонённый черновик повторным разбором возвращается в очередь
+    assert.equal((await call('POST', `/admin/api/drafts/${imp.body.id}/reject`, {})).status, 200);
+    assert.equal((await call('GET', '/admin/api/drafts')).body.drafts.length, 0);
+    const reparsed = await call('POST', '/admin/api/drafts', { url: 'https://weekly.example/tv/best-tv-shows-2026/' });
+    assert.deepEqual([reparsed.body.id, reparsed.body.duplicate], [imp.body.id, false]);
     const draft = (await call('GET', `/admin/api/drafts/${imp.body.id}`)).body.draft;
     assert.deepEqual(draft.payload.match, { auto: 6, ambiguous: 0, unmatched: 0 });
     assert.equal((await call('GET', '/admin/api/drafts')).body.drafts.length, 1);
@@ -165,7 +170,7 @@ test('закрытая часть на настоящей базе: импорт
     const [{ n: snaps }] = await sql`select count(*)::int as n from ranking_snapshots`;
     assert.equal(snaps, 15, 'пять пересчётов по три методики; старые снимки не удаляются');
     assert.equal((await sql`select count(*)::int as n from ranking_current`)[0].n, 3);
-    assert.deepEqual((await sql`select action from audit_log order by id`).map((r) => r.action), ['list_approved', 'list_approved', 'list_withdrawn', 'list_restored']);
+    assert.deepEqual((await sql`select action from audit_log order by id`).map((r) => r.action), ['draft_rejected', 'list_approved', 'list_approved', 'list_withdrawn', 'list_restored']);
 
     // выход гасит сессию в базе
     await call('POST', '/admin/api/logout', {});
