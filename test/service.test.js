@@ -6,6 +6,8 @@ import { dirname, join } from 'node:path';
 import { loadConfig, ConfigError } from '../src/config.js';
 import { createApp } from '../src/http/app.js';
 import { listMigrations } from '../src/migrations.js';
+import { loadStatic } from '../src/http/static.js';
+import { createServer as mkServer } from 'node:http';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -68,4 +70,32 @@ test('главная — заглушка с защитными заголовк
     assert.equal((await fetch(`${base}/admin`)).status, 404);
     assert.equal((await fetch(`${base}/.env`)).status, 404);
   });
+});
+
+test('публичный сайт: две языковые версии, статика, кэш, без встроенных скриптов', async () => {
+  const server = mkServer(createApp({ health: async () => ({ ok: true }), siteStatic: loadStatic(join(root, 'web/site'), '') }));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const ru = await fetch(`${base}/`);
+    const ruHtml = await ru.text();
+    assert.deepEqual([ru.status, ru.headers.get('cache-control')], [200, 'no-cache']);
+    assert.match(ruHtml, /<html lang="ru">/);
+    const en = await fetch(`${base}/en/`);
+    const enHtml = await en.text();
+    assert.match(enHtml, /<html lang="en">/);
+    for (const html of [ruHtml, enHtml]) {
+      assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)|\son[a-z]+=|\sstyle=/i);
+      assert.match(html, /hreflang="ru" href="\/"/);
+      assert.match(html, /hreflang="en" href="\/en\/"/);
+    }
+    assert.equal((await fetch(`${base}/en`, { redirect: 'manual' })).status, 302);
+    assert.match((await fetch(`${base}/site.js`)).headers.get('content-type'), /javascript/);
+    assert.equal((await fetch(`${base}/site.css`)).headers.get('cache-control'), 'public, max-age=300');
+    assert.match(await (await fetch(`${base}/fonts.css`)).text(), /font-family: Inter/);
+    const font = await fetch(`${base}/fonts/inter-cyrillic-wght-normal.woff2`);
+    assert.deepEqual([font.status, font.headers.get('content-type'), font.headers.get('cache-control')], [200, 'font/woff2', 'public, max-age=31536000, immutable']);
+    for (const p of ['/nope', '/en/nope.js', '/../package.json', '/%2e%2e/server.js', '/fonts/', '/.env']) assert.equal((await fetch(base + p)).status, 404, p);
+    assert.equal((await fetch(`${base}/`, { method: 'POST' })).status, 405);
+  } finally { await new Promise((r) => server.close(r)); }
 });

@@ -57,7 +57,10 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
     out[methodId] = {
       method: methodId, year, category, generated_at: now.toISOString(),
       groups: agg.groups, lists: agg.lists, publications: agg.publications, maturity: maturity(agg.groups),
-      rows: agg.rows.filter((r) => workById.has(r.workId)).map((r) => ({
+      // Внутри одного места порядок показа: сначала те, у кого есть ещё и упоминания, затем по алфавиту.
+      rows: agg.rows.filter((r) => workById.has(r.workId)).toSorted((a, b) => a.place - b.place || b.hmGroups - a.hmGroups
+        || String(workById.get(a.workId).title_en ?? workById.get(a.workId).title_original).localeCompare(String(workById.get(b.workId).title_en ?? workById.get(b.workId).title_original), 'en', { sensitivity: 'base' }))
+        .map((r) => ({
         place: r.place,
         work: publicWork(workById.get(r.workId)),
         score: Math.round(r.score * 10000) / 10000,

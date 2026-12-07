@@ -35,7 +35,9 @@ const adminStatic = config.adminSecret ? loadStatic(join(root, 'web/admin'), '/a
 
 const rankings = { list: () => currentRankings(sql), get: (key) => currentSnapshot(sql, key) };
 
-const server = createServer(createApp({ health, adminApi, adminStatic, rankings }));
+const siteStatic = loadStatic(join(root, 'web/site'), '');
+
+const server = createServer(createApp({ health, adminApi, adminStatic, rankings, siteStatic }));
 // Импорт списка ждёт загрузку страницы и ответ модели — запросу нужно до двух с половиной минут.
 server.requestTimeout = 170_000;
 server.headersTimeout = 10_000;

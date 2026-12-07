@@ -35,9 +35,10 @@ function send(res, status, type, body, extra = {}) {
  * @param {{ health: () => Promise<{ok: boolean, migrations?: number}>,
  *           adminApi?: (req, res, path: string, send: Function) => Promise<boolean>,
  *           adminStatic?: Map<string, { type: string, body: Buffer }>,
+ *           siteStatic?: Map<string, { type: string, body: Buffer }>,
  *           rankings?: { list: () => Promise<object[]>, get: (key: object) => Promise<{id: any, payload: object}|null> } }} deps
  */
-export function createApp({ health, adminApi = null, adminStatic = null, rankings = null }) {
+export function createApp({ health, adminApi = null, adminStatic = null, rankings = null, siteStatic = null }) {
   return async function app(req, res) {
     let path;
     try {
@@ -85,7 +86,15 @@ export function createApp({ health, adminApi = null, adminStatic = null, ranking
       if (!read) return send(res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed\n', { Allow: 'GET, HEAD' });
       return send(res, 200, file.type, file.body, { 'X-Robots-Tag': 'noindex, nofollow' });
     }
-    if (path === '/') {
+    if (siteStatic) {
+      if (path === '/en') return send(res, 302, 'text/plain; charset=utf-8', '', { Location: '/en/' });
+      const file = siteStatic.get(path.endsWith('/') ? `${path}index.html` : path);
+      if (file) {
+        if (!read) return send(res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed\n', { Allow: 'GET, HEAD' });
+        const cache = path.startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : file.type.startsWith('text/html') ? 'no-cache' : 'public, max-age=300';
+        return send(res, 200, file.type, file.body, { 'Cache-Control': cache });
+      }
+    } else if (path === '/') {
       if (!read) return send(res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed\n', { Allow: 'GET, HEAD' });
       return send(res, 200, 'text/html; charset=utf-8', PLACEHOLDER);
     }

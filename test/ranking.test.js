@@ -53,7 +53,7 @@ test('снимок: каждая сумма восстанавливается �
     assert.equal(s.groups, 2);
     for (const r of s.rows) assert.ok(Math.abs(r.votes.reduce((a, v) => a + v.points, 0) - r.score) < 1e-3, `${s.method} ${r.work.title}`);
   }
-  assert.deepEqual(snaps['mentions-v1'].rows.map((r) => [r.place, r.work.title, r.score]), [[1, 'Industry', 2], [2, 'The House', 1], [2, 'Handmade', 1]]);
+  assert.deepEqual(snaps['mentions-v1'].rows.map((r) => [r.place, r.work.title, r.score]), [[1, 'Industry', 2], [2, 'Handmade', 1], [2, 'The House', 1]]);
 });
 
 test('пустой зачёт даёт пустой, но корректный снимок', () => {

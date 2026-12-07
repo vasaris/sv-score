@@ -183,9 +183,10 @@ export function createStore(sql) {
            where canonical_url = ${draft.canonical_url} and category = ${d.category} and ranking_year = ${d.ranking_year}
              and coalesce(author_id, 0) = ${authorId ?? 0}`;
         if (!list) {
+          const pub = /^(\d{4}-\d{2}-\d{2})/.exec(String(draft.payload?.page?.published ?? ''))?.[1] ?? null;
           [list] = await tx`
-            insert into lists (group_id, author_id, kind, ranking_year, category, list_scope, title, canonical_url)
-            values (${d.group_id}, ${authorId}, ${d.kind}, ${d.ranking_year}, ${d.category}, ${d.list_scope}, ${d.title}, ${draft.canonical_url})
+            insert into lists (group_id, author_id, kind, ranking_year, category, list_scope, title, canonical_url, publication_date)
+            values (${d.group_id}, ${authorId}, ${d.kind}, ${d.ranking_year}, ${d.category}, ${d.list_scope}, ${d.title}, ${draft.canonical_url}, ${pub})
             returning id, group_id`;
         } else if (created.includes(list.id)) {
           throw new AdminError(409, 'same_ballot', 'в материале два списка одной категории без автора: объедините их или задайте автора');
