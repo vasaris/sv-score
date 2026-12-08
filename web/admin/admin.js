@@ -281,7 +281,7 @@ async function renderDraft(id, note) {
             const { results } = await api('GET', `/tmdb/search?type=${model.category === 'series' ? 'tv' : 'movie'}&q=${encodeURIComponent(q.value)}`);
             res.replaceChildren(...(results.length ? results.map((w) => h('button', { type: 'button', class: 'link', onclick: () => {
               e.options.set(workKey(w), w); e.chosen = workKey(w); e.touched = true; searchBox.hidden = true; fill();
-            } }, workLabel(w))) : [h('span', { class: 'small muted' }, 'Ничего не найдено.')]));
+            } }, workLabel(w))) : [h('span', { class: 'small muted' }, 'Ничего не найдено. Можно вставить номер карточки TMDB или ссылку на неё.')]));
           } catch (err) { res.replaceChildren(h('span', { class: 'small' }, err.message)); }
         } }, 'Найти'), res);
 

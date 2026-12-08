@@ -210,6 +210,18 @@ export function createAdminApi(deps) {
         const type = u.searchParams.get('type');
         const q = (u.searchParams.get('q') ?? '').trim();
         if (!['movie', 'tv'].includes(type) || q.length === 0 || q.length > 200) throw new AdminError(400, 'query', 'нужны type и q');
+        // Номер карточки или ссылка на неё — точное попадание, когда поиск по названию тонет в однофамильцах.
+        const byId = /^(?:https?:\/\/(?:www\.)?themoviedb\.org\/(movie|tv)\/)?(\d{1,9})(?:[-/?#].*)?$/i.exec(q) ?? /^(movie|tv)\/(\d{1,9})$/i.exec(q);
+        if (byId) {
+          if (byId[1] && byId[1].toLowerCase() !== type) throw new AdminError(400, 'query', 'тип карточки не совпадает с категорией списка');
+          let w = null;
+          try { w = await tmdb.details(type, Number(byId[2])); } catch { /* карточки нет */ }
+          const one = w && w.tmdb_id ? [{ tmdb_type: type, tmdb_id: w.tmdb_id, title: w.title_en ?? w.title_original, original_title: w.title_original, year: w.year ?? null, original_language: w.original_language ?? null, popularity: w.popularity ?? 0, poster_path: w.poster_path ?? null }] : [];
+          // Голое число может быть и названием («1917», «2046»): тогда к карточке добавляется обычный поиск.
+          const rest = /^\d+$/.test(q) ? (await tmdb.search(type, q, 'en-US')).filter((r) => r.tmdb_id !== one[0]?.tmdb_id) : [];
+          json(send, res, 200, { ok: true, results: [...one, ...rest] });
+          return true;
+        }
         json(send, res, 200, { ok: true, results: await tmdb.search(type, q, /[Ѐ-ӿ]/.test(q) ? 'ru-RU' : 'en-US') });
         return true;
       }

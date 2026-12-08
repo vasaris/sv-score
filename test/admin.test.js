@@ -250,3 +250,23 @@ test('правило издания: список без мест нумеруе
   const same = cleanDraft(); applyNumbering(same, 'countdown');
   assert.equal(same.payload.lists[0].numbered_by_rule, undefined, 'ранжированный список правило не трогает');
 });
+
+test('поиск произведения по номеру карточки TMDB или ссылке', async () => {
+  const asked = [];
+  const { deps } = fakeDeps({});
+  deps.tmdb = { search: async () => { asked.push('search'); return []; },
+    details: async (type, id) => { asked.push(`${type}/${id}`); if (id === 404) throw new Error('nope'); return { tmdb_id: id, title_en: 'Fast', title_original: 'Fast', year: 2026, original_language: 'en' }; } };
+  await withServer(deps, async (call) => {
+    const cookie = await login(call);
+    const get = async (q, type = 'movie') => { const r = await call('GET', `/admin/api/tmdb/search?type=${type}&q=${encodeURIComponent(q)}`, { cookie }); return [r.status, (await r.json()).results]; };
+    for (const q of ['1694936', 'movie/1694936', 'https://www.themoviedb.org/movie/1694936-fast']) {
+      const [st, res] = await get(q);
+      assert.deepEqual([st, res.length, res[0].tmdb_id, res[0].title, res[0].year], [200, 1, 1694936, 'Fast', 2026], q);
+    }
+    assert.deepEqual(await get('404'), [200, []]);
+    assert.equal((await get('tv/5'))[0], 400);
+    assert.equal(asked.filter((x) => x === 'search').length, 2, 'поиск по названию — только для голого числа');
+    await get('Fast 2026');
+    assert.equal(asked.at(-1), 'search');
+  });
+});
