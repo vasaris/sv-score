@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTmdb, TmdbError } from '../src/match/tmdb.js';
-import { matchEntry, matchDraft, titleKey, inWindow, stripSeason } from '../src/match/match.js';
+import { matchEntry, matchDraft, titleKey, inWindow, stripSeason, typoVariants } from '../src/match/match.js';
 import { loadConfig, ConfigError } from '../src/config.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -208,5 +208,20 @@ test('сезон в названии: поиск идёт по чистому н
   // у фильма слово «Season» — часть названия
   const film = [];
   await matchEntry({ raw_title: 'Open Season 2' }, { category: 'film', ranking_year: 2026 }, { tmdb: { search: async (t, q) => { film.push(q); return []; }, details: async () => ({}) } });
-  assert.deepEqual(film, ['Open Season 2']);
+  assert.equal(film[0], 'Open Season 2');
+});
+
+test('опечатка источника: сдвоенная или лишняя буква даёт подсказку, а не автозачёт', async () => {
+  assert.ok(typoVariants('The Other Bennett Sister').includes('The Other Bennet Sister'));
+  assert.ok(typoVariants('Werewulf').includes('Werwulf'));
+  assert.ok(typoVariants('Werewulf').length <= 16);
+  assert.deepEqual(typoVariants('Beef'), []);
+  const tmdb = {
+    search: async (type, q) => (q === 'Werwulf' ? [{ tmdb_type: 'movie', tmdb_id: 1421903, title: 'Werwulf', original_title: 'Werwulf', year: 2026 }] : []),
+    details: async () => ({ kind: 'film', tmdb_type: 'movie', tmdb_id: 1421903, title: 'Werwulf', year: 2026, popularity: 3 }),
+  };
+  const m = await matchEntry({ raw_title: 'Werewulf' }, { category: 'film', ranking_year: 2026 }, { tmdb });
+  assert.deepEqual([m.status, m.reason, m.suggested], ['ambiguous', 'typo', 1421903]);
+  const none = await matchEntry({ raw_title: 'Qwertyuiop' }, { category: 'film', ranking_year: 2026 }, { tmdb });
+  assert.deepEqual([none.status, none.reason], ['unmatched', 'no_results']);
 });

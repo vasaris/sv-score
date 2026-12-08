@@ -237,3 +237,16 @@ test('пачка адресов разбирается в фоне; зелёны
     assert.deepEqual([no.status, (await no.json()).error], [409, 'not_clean']);
   });
 });
+
+test('правило издания: список без мест нумеруется по порядку строк и остаётся жёлтым', async () => {
+  const { applyNumbering } = await import('../src/admin/triage.js');
+  const d = cleanDraft(); d.payload.lists[0].rank_type = 'unranked';
+  d.payload.lists[0].entries = [0, 1, 2].map((i) => ({ raw_title: `T${i}`, entry_type: 'main', source_rank: null, season_number: null, match: { status: 'auto', work: { tmdb_type: 'tv', tmdb_id: i + 1 } } }));
+  applyNumbering(d, 'countdown');
+  assert.deepEqual([d.payload.lists[0].rank_type, d.payload.lists[0].entries.map((e) => e.source_rank)], ['ranked', [3, 2, 1]]);
+  const t = triage(d, { id: 3, name: 'Example' });
+  assert.deepEqual([t.level, t.notes.length], ['yellow', 1]);
+  assert.equal(decisionsFromDraft(d, 3).lists[0].entries[2].rank, 1);
+  const same = cleanDraft(); applyNumbering(same, 'countdown');
+  assert.equal(same.payload.lists[0].numbered_by_rule, undefined, 'ранжированный список правило не трогает');
+});

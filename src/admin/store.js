@@ -38,6 +38,14 @@ export function createStore(sql) {
   }
 
   /** Группа для материала: по домену (запомнен при прошлых подтверждениях), иначе по названию сайта. */
+  /** Правило нумерации издания: 'down', 'countdown' или null. */
+  async function numberingFor(canonicalUrl) {
+    const host = hostOf(canonicalUrl);
+    if (!host) return null;
+    const [r] = await sql`select numbering from group_domains where host = ${host}`;
+    return r?.numbering ?? null;
+  }
+
   async function groupFor(canonicalUrl, siteName) {
     const host = hostOf(canonicalUrl);
     if (host) {
@@ -120,9 +128,11 @@ export function createStore(sql) {
       return { raw_title: e.raw_title, entry_type: e.entry_type, rank, season_number: season,
         work: okTmdb ? { tmdb_type: w.tmdb_type, tmdb_id: w.tmdb_id } : { manual: true } };
     });
-    if (!entries.some((e) => e.entry_type === 'main')) throw bad('entries', 'в списке нет основных позиций');
+    // Блок из одних упоминаний допустим: это приложение к материалу, в подсчёте он только ставит отметки.
+    if (entries.length === 0) throw bad('entries', 'в списке нет позиций');
     if (d.order === 'ranked' && entries.some((e) => e.entry_type === 'main' && e.rank === null)) throw bad('entries', 'у ранжированного списка место нужно каждой основной позиции');
-    return { ...d, list_scope: d.list_scope ?? 'general', title: d.title.trim(), author: d.kind === 'personal' ? d.author.trim() : null, entries };
+    const numbering = ['down', 'countdown'].includes(d.numbering) ? d.numbering : null;
+    return { ...d, numbering, list_scope: d.list_scope ?? 'general', title: d.title.trim(), author: d.kind === 'personal' ? d.author.trim() : null, entries };
   }
 
   async function upsertWork(tx, category, entry, details) {
@@ -236,8 +246,10 @@ export function createStore(sql) {
       }
       const host = hostOf(draft.canonical_url);
       if (host && host.length >= 3 && host.length <= 253) {
-        await tx`insert into group_domains (host, group_id) values (${host}, ${decisions[0].group_id})
-                 on conflict (host) do update set group_id = excluded.group_id, updated_at = now()`;
+        const numbering = decisions.find((d) => d.numbering)?.numbering ?? null;
+        await tx`insert into group_domains (host, group_id, numbering) values (${host}, ${decisions[0].group_id}, ${numbering})
+                 on conflict (host) do update set group_id = excluded.group_id, updated_at = now(),
+                   numbering = coalesce(excluded.numbering, group_domains.numbering)`;
       }
       await tx`update import_drafts set status = 'resolved', resolved_at = now() where id = ${id}`;
       const seen = new Map();
@@ -289,5 +301,5 @@ export function createStore(sql) {
     return w ?? null;
   }
 
-  return { groupFor, listDrafts, getDraft, rejectDraft, listGroups, createGroup, approveDraft, listLists, withdrawList, restoreList, aliasLookup };
+  return { groupFor, numberingFor, listDrafts, getDraft, rejectDraft, listGroups, createGroup, approveDraft, listLists, withdrawList, restoreList, aliasLookup };
 }

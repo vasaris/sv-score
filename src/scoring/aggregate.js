@@ -4,7 +4,9 @@
 // подтверждённых ревизиях. Единица голоса — независимая группа (voting group), а не публикация:
 //   * у группы есть редакционный список — в зачёт идут только редакционные;
 //   * только личные списки сотрудников — их вклад усредняется до одного голоса;
-//   * усреднение — по всем зачтённым спискам группы, включая те, где тайтла нет (ноль).
+//   * усреднение — по всем зачтённым спискам группы, включая те, где тайтла нет (ноль);
+//   * блок из одних упоминаний (без основных позиций) — приложение к материалу: он ставит отметку
+//     «упоминание» от группы, но не участвует ни в усреднении, ни в правиле про редакционный список.
 
 import { METHODS, DEFAULT_METHOD, rangePoints } from './methods.js';
 
@@ -19,9 +21,13 @@ const EPS = 1e-9;
 
 /** Какие списки группы идут в зачёт. */
 export function countedLists(groupLists) {
-  const editorial = groupLists.filter((l) => l.kind === 'editorial');
-  return editorial.length > 0 ? editorial : groupLists;
+  const core = groupLists.filter((l) => !isSupplement(l));
+  const editorial = core.filter((l) => l.kind === 'editorial');
+  return editorial.length > 0 ? editorial : core;
 }
+
+/** Приложение к материалу: список, в котором есть только упоминания. */
+export const isSupplement = (l) => !l.entries.some((e) => e.type === 'main');
 
 /** Очки и признаки одного списка по тайтлам. Два сезона одного сериала в списке — берётся лучший. */
 export function scoreList(list, method) {
@@ -86,7 +92,7 @@ export function aggregate(lists, opts = {}) {
   let countedListsTotal = 0;
   for (const [groupId, groupLists] of byGroup) {
     const counted = countedLists(groupLists);
-    const share = 1 / counted.length;
+    const share = counted.length > 0 ? 1 / counted.length : 0;
     countedListsTotal += counted.length;
     const seenMain = new Set();
     const seenHm = new Set();
@@ -103,6 +109,16 @@ export function aggregate(lists, opts = {}) {
           seenHm.add(workId);
         }
         w.votes.push({ groupId, listId: l.id, points: s.points * share, rank: s.rank, main: s.main, hm: s.hm });
+      }
+    }
+    // Упоминания из приложений: одна отметка от группы, если тайтла нет ни в одном её зачтённом списке.
+    for (const l of groupLists.filter(isSupplement)) {
+      for (const e of l.entries) {
+        if (seenMain.has(e.workId) || seenHm.has(e.workId)) continue;
+        seenHm.add(e.workId);
+        const w = work(e.workId);
+        w.score += method.hmPoints;
+        w.votes.push({ groupId, listId: l.id, points: method.hmPoints, rank: null, main: false, hm: true });
       }
     }
     for (const id of seenMain) work(id).groups += 1;

@@ -6,7 +6,7 @@ import { secretMatches, parseCookies, sessionCookie, clearCookie, SESSION_COOKIE
 import { buildDraft, saveDraft } from '../import/pipeline.js';
 import { matchDraft } from '../match/match.js';
 import { recount, rankingKeys } from '../ranking/recount.js';
-import { triage, decisionsFromDraft } from './triage.js';
+import { triage, decisionsFromDraft, applyNumbering } from './triage.js';
 import { checkUrl } from '../import/fetch.js';
 
 const BATCH_MAX = 25;
@@ -63,6 +63,7 @@ export function createAdminApi(deps) {
   async function importOne(input) {
     const draft = await buildDraftImpl(input, { apiKey: config.anthropicApiKey, model: config.extractModel });
     if (tmdb) await matchDraft(draft, { tmdb, alias: store.aliasLookup });
+    applyNumbering(draft, await store.numberingFor(draft.canonical_url));
     return saveDraft(sql, draft);
   }
   const withTriage = async (d) => triage(d, await store.groupFor(d.canonical_url, d.payload?.page?.site_name));

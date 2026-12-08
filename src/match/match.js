@@ -23,6 +23,22 @@ export function stripSeason(title) {
   return cut.length > 0 ? cut : t;
 }
 
+/**
+ * Варианты названия на случай опечатки источника: сдвоенная буква («Bennett» → «Bennet»)
+ * и одна лишняя буква в длинном слове («Werewulf» → «Werwulf»). Не больше limit вариантов.
+ */
+export function typoVariants(title, limit = 16) {
+  const out = new Set();
+  const words = title.split(' ');
+  const put = (i, w) => { const v = words.map((x, j) => (j === i ? w : x)).join(' '); if (v !== title) out.add(v); };
+  words.forEach((w, i) => { if (w.length >= 5 && /(\p{L})\1/u.test(w)) put(i, w.replace(/(\p{L})\1/u, '$1')); });
+  words.forEach((w, i) => {
+    if (w.length < 6) return;
+    for (let k = 1; k < w.length - 1 && out.size < limit; k += 1) put(i, w.slice(0, k) + w.slice(k + 1));
+  });
+  return [...out].slice(0, limit);
+}
+
 const hasCyrillic = (s) => /[Ѐ-ӿ]/.test(s);
 
 /** Выходило ли произведение в окне рейтинга года rankingYear. */
@@ -63,7 +79,23 @@ export async function matchEntry(entry, list, deps) {
   } catch (err) {
     return { status: 'unmatched', reason: err?.code ?? 'error', candidates: [] };
   }
-  if (found.length === 0) return { status: 'unmatched', reason: 'no_results', candidates: [] };
+  if (found.length === 0) {
+    // Ничего не нашлось: возможно, в источнике опечатка. Совпадение по варианту — только подсказка модератору.
+    for (const variant of typoVariants(title)) {
+      let alt;
+      try { alt = await once(`s:${type}:${titleKey(variant)}`, () => deps.tmdb.search(type, variant, 'en-US')); } catch { break; }
+      const hit = alt.filter((c) => titleKey(c.title) === titleKey(variant) || titleKey(c.original_title) === titleKey(variant)).slice(0, 3);
+      if (hit.length === 0) continue;
+      const cands = [];
+      for (const c of hit) { try { cands.push(await once(`d:${type}:${c.tmdb_id}`, () => deps.tmdb.details(type, c.tmdb_id))); } catch { /* пропуск */ } }
+      const inWin = cands.map((w) => ({ ...w, exact: false, in_window: inWindow(w, list.ranking_year) })).filter((w) => w.in_window);
+      if (inWin.length > 0) {
+        const best = inWin.toSorted((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))[0];
+        return { status: 'ambiguous', reason: 'typo', suggested: best.tmdb_id, candidates: inWin };
+      }
+    }
+    return { status: 'unmatched', reason: 'no_results', candidates: [] };
+  }
 
   const exact = found.filter((c) => titleKey(c.title) === key || titleKey(c.original_title) === key);
   const pool = (exact.length > 0 ? exact : found).slice(0, 5);

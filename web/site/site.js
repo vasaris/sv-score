@@ -25,7 +25,7 @@ const RU = {
   th: ['Издание', 'Позиция', 'Сезон', 'Очки'],
   pos: { hm: 'Упоминание', un: (of) => `Без мест, ${of} поз.`, rank: (r, of) => `${r}-е из ${of}`, tie: (a, b, of) => `${a}–${b}-е из ${of}` },
   mentionsTitle: 'Без очков', mentionsSub: 'Места ниже 25-го и почётные упоминания. В основной рейтинг не входят.',
-  sourcesTitle: 'Чьи списки учтены', ranked: (n) => `${n} с местами`, unranked: (n) => `${n} без мест`, notCounted: 'в зачёт идёт редакционный список',
+  sourcesTitle: 'Чьи списки учтены', mentionsOnly: (n) => `упоминания: ${n}`, ranked: (n) => `${n} с местами`, unranked: (n) => `${n} без мест`, notCounted: 'в зачёт идёт редакционный список',
   methodHeading: 'Как устроен рейтинг', correctionsLink: 'Сообщить об ошибке',
   methodText: 'Score суммирует очки за места в списках: первое даёт 10, десятое 1, места с 11-го по 25-е по 0,5. Список без мест делит те же очки поровну. У издания один голос, сколько бы списков оно ни выпустило. Почётные упоминания очков не добавляют; тайтлы только с упоминаниями вынесены отдельно. При равном результате место общее.',
   footerText: 'Некоммерческий проект @streamingverse.',
@@ -55,7 +55,7 @@ const EN = {
   th: ['Publication', 'Placement', 'Season', 'Points'],
   pos: { hm: 'Honorable mention', un: (of) => `Unranked, ${of} titles`, rank: (r, of) => `#${r} of ${of}`, tie: (a, b, of) => `#${a}–${b} of ${of}` },
   mentionsTitle: 'No points', mentionsSub: 'Placements below 25th and honorable mentions. Not part of the main ranking.',
-  sourcesTitle: 'Included publications', ranked: (n) => `${n} ranked`, unranked: (n) => `${n} unranked`, notCounted: "the outlet's editorial list is the one counted",
+  sourcesTitle: 'Included publications', mentionsOnly: (n) => `mentions: ${n}`, ranked: (n) => `${n} ranked`, unranked: (n) => `${n} unranked`, notCounted: "the outlet's editorial list is the one counted",
   methodHeading: 'How the ranking works', correctionsLink: 'Report an error',
   methodText: 'Score sums points for list placements: first earns 10, tenth earns 1, places 11 to 25 earn 0.5 each. An unranked list splits the same points evenly. A publication has one vote, however many lists it publishes. Honorable mentions add no points; mention-only titles are listed separately. Equal results share a rank.',
   footerText: 'A non-commercial project by @streamingverse.',
@@ -337,7 +337,7 @@ function draw() {
       return h('div', { class: 'source-row' },
         href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, s.name) : h('span', {}, s.name),
         h('span', {}, l.title, l.author ? ` · ${l.author}` : ''),
-        h('span', {}, l.rank_type === 'unranked' ? T.unranked(l.size) : T.ranked(l.size), l.counted ? '' : ` · ${T.notCounted}`));
+        h('span', {}, l.supplement ? T.mentionsOnly(l.mentions) : [l.rank_type === 'unranked' ? T.unranked(l.size) : T.ranked(l.size), l.counted ? '' : ` · ${T.notCounted}`]));
     }))));
 }
 

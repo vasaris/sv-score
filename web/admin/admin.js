@@ -253,7 +253,7 @@ async function renderDraft(id, note) {
       include: l.category === 'film' || l.category === 'series',
       title: l.title, category: l.category === 'film' ? 'film' : 'series', ranking_year: l.ranking_year ?? new Date().getFullYear(),
       kind: l.kind, author: l.author ?? '', list_scope: 'general', order: l.rank_type === 'unranked' ? 'unranked' : 'ranked',
-      checks: l.checks ?? {}, entries: l.entries.map(entryModel),
+      checks: l.checks ?? {}, entries: l.entries.map(entryModel), numbering: l.numbered_by_rule ?? null,
     };
     const failed = Object.entries(model.checks).filter(([, c]) => !c.ok);
     const body = h('tbody');
@@ -289,7 +289,7 @@ async function renderDraft(id, note) {
       e.rankInput = rank;
       const type = h('select', { 'aria-label': 'Тип позиции', onchange: () => { e.entry_type = type.value; refresh(); } },
         h('option', { value: 'main', selected: e.entry_type === 'main' }, 'основная'), h('option', { value: 'hm', selected: e.entry_type === 'hm' }, 'упоминание'));
-      const title = h('input', { value: e.raw_title, 'aria-label': 'Название', onchange: () => { e.raw_title = title.value; } });
+      const title = h('input', { value: e.raw_title, 'aria-label': 'Название', onchange: () => { e.raw_title = title.value; if (!q.value) q.value = title.value; } });
       const season = h('input', { type: 'number', min: 0, max: 99, value: e.season_number ?? '', 'aria-label': 'Сезон', onchange: () => { e.season_number = season.value === '' ? null : Number(season.value); } });
       const rm = h('button', { type: 'button', class: 'danger', onclick: () => { e.removed = !e.removed; rm.textContent = e.removed ? 'вернуть' : 'убрать'; fill(); } }, 'убрать');
 
@@ -308,6 +308,14 @@ async function renderDraft(id, note) {
         + (missing ? ` · без произведения: ${missing}` : '') + (look ? ` · подставлено по подсказке, проверьте: ${look}` : '');
     }
     body.append(...model.entries.map(drawRow));
+    // Позиция, которую разбор пропустил: добавляется пустой строкой, название и произведение — руками.
+    const addRow = h('button', { type: 'button', onclick: () => {
+      const e = entryModel({ raw_title: '', entry_type: 'main', source_rank: null, season_number: null, match: { status: 'unmatched', candidates: [] } });
+      model.entries.push(e);
+      const tr = drawRow(e);
+      body.append(tr);
+      tr.querySelector('td.n input').focus();
+    } }, 'Добавить позицию');
 
     const field = (label, el, grow) => h('label', { class: grow ? 'grow' : '' }, label, el);
     const bind = (el, key, cast = (v) => v) => { el.addEventListener('change', () => { model[key] = cast(el.value); }); return el; };
@@ -317,7 +325,7 @@ async function renderDraft(id, note) {
     const number = (countdown) => {
       const main = model.entries.filter((e) => !e.removed && e.entry_type === 'main');
       main.forEach((e, i) => { e.rank = countdown ? main.length - i : i + 1; e.rankInput.value = e.rank; });
-      model.order = 'ranked'; orderSel.value = 'ranked';
+      model.order = 'ranked'; orderSel.value = 'ranked'; model.numbering = countdown ? 'countdown' : 'down';
     };
     const card = h('section', { class: `card${model.include ? '' : ' off'}` });
     const include = h('input', { type: 'checkbox', checked: model.include, onchange: () => { model.include = include.checked; card.classList.toggle('off', !model.include); } });
@@ -335,12 +343,14 @@ async function renderDraft(id, note) {
       h('div', { class: 'checks' },
         failed.length === 0 ? h('span', { class: 'badge ok' }, 'проверки пройдены')
           : failed.map(([name, c]) => h('span', { class: 'badge bad', title: c.detail ?? '' }, `${CHECK_LABELS[name] ?? name}${c.detail ? `: ${c.detail}` : ''}`)),
+        l.numbered_by_rule ? h('span', { class: 'badge warn' }, `места проставлены по правилу издания: ${l.numbered_by_rule === 'countdown' ? 'обратный отсчёт' : 'сверху вниз'}`) : null,
         l.category !== 'film' && l.category !== 'series' ? h('span', { class: 'badge warn' }, `категория из разбора: ${l.category}`) : null,
         counter),
       h('div', { class: 'row numbering' }, h('span', { class: 'small muted' }, 'Проставить места по порядку строк:'),
         h('button', { type: 'button', onclick: () => number(false) }, 'сверху вниз, 1…N'),
         h('button', { type: 'button', onclick: () => number(true) }, 'обратный отсчёт, N…1')),
-      h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Место'), h('th', {}, 'Тип'), h('th', {}, 'Название в источнике'), h('th', { class: 'h' }, 'Сезон'), h('th', {}, 'Произведение'), h('th', {}, ''))), body));
+      h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Место'), h('th', {}, 'Тип'), h('th', {}, 'Название в источнике'), h('th', { class: 'h' }, 'Сезон'), h('th', {}, 'Произведение'), h('th', {}, ''))), body),
+      h('p', {}, addRow));
     return { model, card };
   });
 
@@ -353,7 +363,7 @@ async function renderDraft(id, note) {
     if (chosen.length === 0) { status.replaceChildren(msg('bad', 'Не отмечен ни один список.')); return; }
     const body = { lists: chosen.map(({ model }) => ({
       group_id: Number(groupSel.value), kind: model.kind, category: model.category, ranking_year: model.ranking_year,
-      list_scope: model.list_scope, title: model.title, author: model.author, order: model.order, checks: model.checks,
+      list_scope: model.list_scope, title: model.title, author: model.author, order: model.order, checks: model.checks, numbering: model.numbering ?? null,
       entries: model.entries.filter((e) => !e.removed).map((e) => {
         const w = e.chosen === 'manual' ? { manual: true } : e.chosen ? e.options.get(e.chosen) : null;
         return { raw_title: e.raw_title, entry_type: e.entry_type, rank: model.order === 'ranked' ? e.rank : null, season_number: e.season_number,

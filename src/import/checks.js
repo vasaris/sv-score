@@ -20,7 +20,8 @@ export function checkList(list, page, extraction) {
   const loose = (x) => foldText(x).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const hay = loose(page.text);
 
-  set('has_entries', main.length >= 3, `позиций: ${main.length}`);
+  const hmOnly = main.length === 0 && list.entries.length >= 3;
+  set('has_entries', main.length >= 3 || hmOnly, hmOnly ? 'только упоминания: приложение к материалу' : `позиций: ${main.length}`);
 
   if (list.declared_size === null) set('declared_size', true, 'материал размер не заявляет');
   else {
@@ -43,7 +44,8 @@ export function checkList(list, page, extraction) {
   const dups = [...seen].filter(([, n]) => n > 1).map(([k]) => k.split('|')[0]);
   set('no_duplicates', dups.length === 0, dups.length ? `повторы: ${dups.slice(0, 5).join('; ')}` : null);
 
-  // Нумерация источника: при ничьей следующее место либо пропускается (1,2,2,4), либо нет (1,2,2,3).
+  // Нумерация источника: при ничьей следующее место либо пропускается (1,2,2,4), либо нет (1,2,2,3),
+  // либо ничья подписана своим нижним местом (…,8,10,10 — два сериала делят девятое и десятое).
   const ranks = main.map((e) => e.source_rank).filter((r) => r !== null).sort((a, b) => a - b);
   if (ranks.length === 0) set('rank_sequence', true, 'мест нет');
   else {
@@ -55,7 +57,14 @@ export function checkList(list, page, extraction) {
       if (r !== expect) { competition = false; break; }
       expect += ranks.filter((x) => x === r).length;
     }
-    set('rank_sequence', dense || competition, dense || competition ? null : `места: ${uniq.slice(0, 30).join(', ')}`);
+    let lower = true;
+    expect = 1;
+    for (const r of uniq) {
+      const k = ranks.filter((x) => x === r).length;
+      if (r !== expect + k - 1) { lower = false; break; }
+      expect += k;
+    }
+    set('rank_sequence', dense || competition || lower, dense || competition || lower ? null : `места: ${uniq.slice(0, 30).join(', ')}`);
   }
 
   set('rank_type_consistent', list.rank_type === list.declared_rank_type,

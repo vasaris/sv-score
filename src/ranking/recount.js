@@ -3,7 +3,7 @@
 // Пересчёт упал — указатель не сдвинулся, читатель видит прежний рейтинг.
 
 import { METHODS } from '../scoring/methods.js';
-import { aggregate, countedLists, maturity } from '../scoring/aggregate.js';
+import { aggregate, countedLists, isSupplement, maturity } from '../scoring/aggregate.js';
 
 /**
  * Собрать содержимое снимков из строк базы (чистая функция — проверяется без базы).
@@ -45,7 +45,7 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
       lists: perGroup.get(gid).map((l) => {
         const src = byList.get(l.id);
         return { id: Number(src.id), title: src.title, url: src.canonical_url, kind: src.kind, author: src.author ?? null,
-          counted: counted.has(l.id), size: src.entries.filter((e) => e.entry_type === 'main').length, rank_type: src.rank_type,
+          counted: counted.has(l.id), supplement: isSupplement(l), mentions: src.entries.filter((e) => e.entry_type === 'hm').length, size: src.entries.filter((e) => e.entry_type === 'main').length, rank_type: src.rank_type,
           published: src.publication_date ?? null };
       }),
     };

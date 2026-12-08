@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { METHODS, rangePoints, listBudget } from '../src/scoring/methods.js';
-import { aggregate, maturity } from '../src/scoring/aggregate.js';
+import { aggregate, maturity, countedLists } from '../src/scoring/aggregate.js';
 
 const SV = METHODS['streamingverse-v1.0'];
 const DFTV = METHODS['dftv-2026'];
@@ -150,4 +150,19 @@ test('некорректный диапазон мест — ошибка, а н
 
 test('зрелость выборки', () => {
   assert.deepEqual([9, 10, 29, 30, 59, 60].map(maturity), ['forming', 'preliminary', 'preliminary', 'growing', 'growing', 'broad']);
+});
+
+test('блок из одних упоминаний — приложение: отметка от группы, без влияния на голос и усреднение', () => {
+  const critic = (id, a, b) => ({ id, groupId: 'v', kind: 'personal', entries: [{ workId: a, type: 'main', rankFrom: 1, rankTo: 1 }, { workId: b, type: 'main', rankFrom: 2, rankTo: 2 }] });
+  const base = [critic('c1', 'A', 'B'), critic('c2', 'A', 'C')];
+  const extra = { id: 'x', groupId: 'v', kind: 'editorial', entries: [{ workId: 'A', type: 'hm' }, { workId: 'D', type: 'hm' }] };
+  const plain = aggregate(base);
+  const withExtra = aggregate([...base, extra]);
+  const row = (agg, id) => agg.rows.find((r) => r.workId === id);
+  for (const id of ['A', 'B', 'C']) assert.equal(row(withExtra, id).score, row(plain, id).score, id);
+  assert.deepEqual([row(withExtra, 'A').score, row(withExtra, 'B').score], [10, 3.5]);
+  assert.deepEqual([row(withExtra, 'D').score, row(withExtra, 'D').hmGroups, row(withExtra, 'D').groups, row(withExtra, 'A').hmGroups], [0, 1, 0, 0]);
+  assert.deepEqual([withExtra.groups, withExtra.lists, withExtra.publications], [1, 2, 3]);
+  assert.deepEqual(countedLists([...base, extra]).map((l) => l.id), ['c1', 'c2']);
+  assert.equal(row(aggregate([...base, extra], { method: 'dftv-2026' }), 'D').score, 0.5);
 });

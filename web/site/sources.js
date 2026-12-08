@@ -3,9 +3,9 @@
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ru';
 const YEAR = 2026;
 const T = lang === 'ru'
-  ? { cats: { series: 'Сериалы', film: 'Фильмы' }, th: ['Издание', 'Список', 'Позиций', 'Тип', 'В зачёте'], ranked: 'с местами', unranked: 'без мест', yes: 'да', no: 'нет, учтён редакционный список',
+  ? { cats: { series: 'Сериалы', film: 'Фильмы' }, th: ['Издание', 'Список', 'Позиций', 'Тип', 'В зачёте'], ranked: 'с местами', unranked: 'без мест', mentions: 'упоминания', marks: 'только отметки', yes: 'да', no: 'нет, учтён редакционный список',
       none: 'Списков пока нет.', error: 'Не удалось загрузить список источников. Обновите страницу.', total: (l, p) => `Списков: ${l}, изданий: ${p}.` }
-  : { cats: { series: 'TV shows', film: 'Films' }, th: ['Publication', 'List', 'Entries', 'Type', 'Counted'], ranked: 'ranked', unranked: 'unranked', yes: 'yes', no: 'no, the editorial list is counted',
+  : { cats: { series: 'TV shows', film: 'Films' }, th: ['Publication', 'List', 'Entries', 'Type', 'Counted'], ranked: 'ranked', unranked: 'unranked', mentions: 'mentions', marks: 'marks only', yes: 'yes', no: 'no, the editorial list is counted',
       none: 'No lists yet.', error: 'Could not load the sources. Reload the page.', total: (l, p) => `${l} lists from ${p} publications.` };
 
 function h(tag, attrs = {}, ...children) {
@@ -31,7 +31,7 @@ function section(cat, data) {
     return h('tr', {},
       h('td', {}, s.name),
       h('td', {}, href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, l.title) : l.title, l.author ? h('span', { class: 'muted' }, ` · ${l.author}`) : null),
-      h('td', {}, l.size), h('td', {}, l.rank_type === 'unranked' ? T.unranked : T.ranked), h('td', {}, l.counted ? T.yes : T.no));
+      h('td', {}, l.supplement ? l.mentions : l.size), h('td', {}, l.supplement ? T.mentions : l.rank_type === 'unranked' ? T.unranked : T.ranked), h('td', {}, l.supplement ? T.marks : l.counted ? T.yes : T.no));
   }));
   return [head, h('p', { class: 'muted' }, T.total(data.lists, data.groups)),
     h('div', { class: 'table-scroll' }, h('table', { class: 'sources-table' }, h('thead', {}, h('tr', {}, T.th.map((x) => h('th', {}, x)))), h('tbody', {}, rows)))];

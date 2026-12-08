@@ -321,3 +321,12 @@ test('заявленный размер: ничья на одном месте �
   assert.equal(checkList({ ...list, entries: [...list.entries, extra] }, page, reversedExtraction).checks.declared_size.ok, true);
   assert.equal(checkList({ ...list, entries: [...list.entries, { ...extra, source_rank: 6 }] }, page, reversedExtraction).checks.declared_size.ok, false);
 });
+
+test('нумерация: ничья, подписанная нижним местом (…8, 10, 10), не считается дырой', () => {
+  const page = htmlToText(fixture);
+  const base = normalizeList(reversedExtraction.lists[0]);
+  const main = base.entries.filter((e) => e.entry_type === 'main');
+  const withRanks = (ranks) => ({ ...base, declared_size: null, entries: main.map((e, i) => ({ ...e, source_rank: ranks[i] })) });
+  assert.equal(checkList(withRanks([5, 5, 3, 2, 1]), page, reversedExtraction).checks.rank_sequence.ok, true);
+  assert.equal(checkList(withRanks([5, 5, 2, 2, 1]), page, reversedExtraction).checks.rank_sequence.ok, false);
+});
