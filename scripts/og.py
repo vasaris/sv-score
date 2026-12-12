@@ -48,7 +48,7 @@ def og(avatar, name, title, year, sub):
     fnum, fscore = font('SemiBold', 34), font('SemiBold', 40)
     posters = ['#542A4D', '#5542C7', '#897EC9']
     widths = [(360, 190), (270, 240), (420, 150)]
-    marks = [(3, 6, 4, 2), (2, 5, 6, 3), (1, 4, 7, 4)]
+    marks = [(7, 5, 4, 2), (3, 5, 5, 2), (1, 4, 5, 3)]
     scores = ['188,0', '101,0', '89,6']
     for i in range(3):
         y = top + i * row
@@ -60,12 +60,14 @@ def og(avatar, name, title, year, sub):
         tw, mw = widths[i]
         r.rounded_rectangle((left + 156 * S, cy - 22 * S, left + (156 + tw) * S, cy - 2 * S), radius=6 * S, fill=INK)
         r.rounded_rectangle((left + 156 * S, cy + 12 * S, left + (156 + mw) * S, cy + 24 * S), radius=5 * S, fill='#A9AFBA')
-        mx = left + 540 * S
-        for (col, k), n in zip(SCALE, marks[i]):
-            for _ in range(n):
-                hgt = int(26 * S * k)
-                r.rounded_rectangle((mx, cy + 13 * S - hgt, mx + 16 * S, cy + 13 * S), radius=3 * S, fill=col)
-                mx += 21 * S
+        # полоса голосов, как на сайте: закрашенная часть — издания, назвавшие тайтл
+        bx, bw, bh = left + 560 * S, 300 * S, 18 * S
+        r.rounded_rectangle((bx, cy - bh // 2, bx + bw, cy + bh // 2), radius=6 * S, fill='#E9EBF0')
+        px = bx
+        for (col, _), n in zip(SCALE, marks[i]):
+            seg = int(bw * n / 20)
+            r.rectangle((px, cy - bh // 2, px + seg - 2 * S, cy + bh // 2), fill=col)
+            px += seg
         r.text((right - 36 * S, cy), scores[i], font=fscore, fill=INK, anchor='rm')
     rows = rows.filter(ImageFilter.GaussianBlur(4.5 * S))
     card = Image.new('L', (W, H), 0)
