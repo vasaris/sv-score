@@ -8,15 +8,10 @@ const SECTIONS = ['series', 'film', 'anime'];
 // В разделе аниме срезы свои: сериалы и фильмы стоят в одном рейтинге.
 const slicesFor = (cat) => (cat === 'anime' ? ['all', 'tv', 'movie'] : ['all', 'foreign', 'anime', 'doc']);
 const inSlice = (w, sl) => sl === 'all' || (sl === 'foreign' && w.language && w.language !== 'en') || (sl === 'anime' && w.anime) || (sl === 'doc' && w.documentary) || (sl === 'tv' && w.kind === 'series') || (sl === 'movie' && w.kind === 'film');
-const HUBS = [
-  ['books', [['Literary Hub', 'https://lithub.com/the-ultimate-best-books-of-2025-list/', 'lithub'], ['Year-End Lists', 'https://www.yearendlists.com/category/2026-books', 'index']]],
-  ['music', [['Album of the Year', 'https://www.albumoftheyear.org/list/summary/2026/', 'summary'], ['Year-End Lists', 'https://www.yearendlists.com/category/2026-albums', 'index']]],
-  ['games', [['GOTY Recap', 'https://www.gotyrecap.com/years/2026', 'summary']]],
-];
 const CATS = ['first', 'top', 'mid', 'low', 'unranked', 'hm'];
 
 const RU = {
-  skip: 'К рейтингу', series: 'Сериалы', film: 'Фильмы', anime: 'Аниме', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
+  skip: 'К рейтингу', more: 'Ещё', moreTitle: 'Книги, музыка, игры: чужие сводки', series: 'Сериалы', film: 'Фильмы', anime: 'Аниме', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
   h1: { series: 'Сериалы года', film: 'Фильмы года', anime: 'Аниме года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.',
   coverage: (l, g, early) => `${early ? 'Предварительный рейтинг' : 'Сводный рейтинг'} по ${l} ${form(l, 'списку', 'спискам', 'спискам')} ${g} ${form(g, 'издания', 'изданий', 'изданий')} и критиков.`,
   mostlyEnglish: 'Пока преобладают англоязычные источники.',
@@ -33,8 +28,6 @@ const RU = {
   notice: { forming: 'Выборка пока мала: до 10 изданий места мало что значат.', preliminary: 'Рейтинг предварительный: списков ещё немного, места будут меняться.', growing: 'Выборка растёт: места ещё меняются с каждым новым списком.' },
   method: 'Методика', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Взвешенные попадания', 'dftv-2026': 'Линейная шкала' },
   slice: 'Срез', s: { all: 'Все', foreign: 'Неанглоязычные', anime: 'Аниме', doc: 'Документальные', tv: 'Сериалы', movie: 'Фильмы' },
-  hubsTitle: 'Итоги года в других разделах', hubsSub: 'Книги, музыку и игры мы не считаем: их уже сводят другие. Ссылки ведут на эти сводки и на указатель списков.',
-  hubCat: { books: 'Книги', music: 'Музыка', games: 'Игры' }, hubNote: { summary: 'сводка за 2026', index: 'указатель списков 2026', lithub: 'сводка за 2025; новая обычно выходит в конце декабря' },
   searchLabel: 'Поиск', searchPh: { series: 'Название сериала', film: 'Название фильма', anime: 'Название аниме' },
   ranking: 'Рейтинг', results: (a, b) => `Показано ${a} из ${b}`, legend: 'Как издание оценило тайтл',
   labels: ['1-е место', '2–3-е', '4–10-е', '11-е и ниже', 'список без мест', 'упоминание'],
@@ -59,7 +52,7 @@ const RU = {
   },
 };
 const EN = {
-  skip: 'Skip to ranking', series: 'TV shows', film: 'Films', anime: 'Anime', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
+  skip: 'Skip to ranking', more: 'More', moreTitle: 'Books, music, games: aggregates elsewhere', series: 'TV shows', film: 'Films', anime: 'Anime', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
   h1: { series: 'TV shows of the year', film: 'Films of the year', anime: 'Anime of the year' }, subtitle: 'An aggregate of critics’ year-end lists.',
   coverage: (l, g, early) => `${early ? 'A preliminary ranking' : 'An aggregate ranking'} from ${l} ${l === 1 ? 'list' : 'lists'} by ${g} ${g === 1 ? 'publication or critic' : 'publications and critics'}.`,
   mostlyEnglish: 'English-language sources dominate so far.',
@@ -76,8 +69,6 @@ const EN = {
   notice: { forming: 'Early sample: rankings are unstable with fewer than 10 publications.', preliminary: 'Preliminary ranking: there are few lists yet and places will move.', growing: 'The sample is growing: places still move with every new list.' },
   method: 'Scoring method', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Weighted mentions', 'dftv-2026': 'Linear scale' },
   slice: 'Filter', s: { all: 'All', foreign: 'Non-English', anime: 'Anime', doc: 'Documentaries', tv: 'Series', movie: 'Films' },
-  hubsTitle: 'Year-end lists elsewhere', hubsSub: 'We do not rank books, music or games: others already aggregate them. The links lead to those aggregates and to a list index.',
-  hubCat: { books: 'Books', music: 'Music', games: 'Games' }, hubNote: { summary: '2026 aggregate', index: 'index of 2026 lists', lithub: '2025 aggregate; the new one usually comes out in late December' },
   searchLabel: 'Search', searchPh: { series: 'Search TV shows', film: 'Search films', anime: 'Search anime' },
   ranking: 'Ranking', results: (a, b) => `Showing ${a} of ${b}`, legend: 'How a publication rated the title',
   labels: ['1st place', '2nd–3rd', '4th–10th', '11th and below', 'unranked list', 'mention'],
@@ -193,7 +184,6 @@ const results = h('span', { class: 'results', 'aria-live': 'polite' });
 const content = h('div', { id: 'ranking', tabindex: '-1', 'aria-live': 'polite' });
 const mentions = h('section', { id: 'mentions', class: 'below', hidden: true });
 const sources = h('section', { id: 'sources', class: 'below', hidden: true });
-const hubs = h('section', { id: 'elsewhere', class: 'below hubs' });
 const search = h('input', { type: 'search', id: 'search', autocomplete: 'off', oninput: () => { state.query = search.value.trim().toLocaleLowerCase(); draw(); } });
 const methodSel = h('select', { id: 'method', onchange: () => { state.method = methodSel.value; load(); } }, METHODS.map((m) => h('option', { value: m }, matchMedia('(max-width: 700px)').matches && T.mShort[m] ? T.mShort[m] : T.m[m])));
 const sliceSel = h('select', { id: 'slice', onchange: () => { state.slice = sliceSel.value; syncUrl(); draw(); } });
@@ -221,9 +211,6 @@ function setSection(cat) {
 const pre = lang === 'ru' ? '' : '/en';
 
 function frame() {
-  hubs.replaceChildren(h('h2', {}, T.hubsTitle), h('p', { class: 'subtext' }, T.hubsSub),
-    h('div', { class: 'hub-list' }, HUBS.map(([cat, links]) => h('div', { class: 'hub-row' }, h('span', { class: 'hub-cat' }, T.hubCat[cat]),
-      h('span', { class: 'hub-links' }, links.map(([name, url, note]) => h('span', { class: 'hub-link' }, h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, name), h('span', { class: 'hub-note' }, ` · ${T.hubNote[note]}`))))))));
   const brand = () => [h('img', { class: 'brand-avatar', src: '/avatar.png', alt: '', width: 28, height: 28 }), h('span', {}, h('span', { class: 'brand-name' }, 'streamingverse'), h('span', { class: 'brand-score' }, '/score'))];
   const sec = (cat) => {
     sectionInputs[cat] = h('input', { type: 'radio', name: 'section', value: cat, checked: state.cat === cat, onchange: () => setSection(cat) });
@@ -241,7 +228,7 @@ function frame() {
   app.replaceChildren(
     h('header', { class: 'top' }, h('div', { class: 'shell top-inner' },
       h('a', { class: 'brand', href: lang === 'ru' ? '/' : '/en/', 'aria-label': 'Streamingverse Score' }, brand()),
-      h('nav', { class: 'sections', 'aria-label': T.section }, SECTIONS.map(sec)),
+      h('nav', { class: 'sections', 'aria-label': T.section }, SECTIONS.map(sec), h('a', { href: `${pre}/more/`, title: T.moreTitle }, T.more)),
       h('div', { class: 'top-links' },
         h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage),
         h('a', { class: 'channel', href: 'https://t.me/streamingverse', rel: 'noopener', 'aria-label': 'Telegram @streamingverse' }, 'Telegram'),
@@ -250,11 +237,11 @@ function frame() {
       h('section', { class: 'intro', 'aria-labelledby': 'page-title' }, h('div', { class: 'intro-head' }, h1, aboutBtn), counts, aboutPanel),
       tools,
       content,
-      mentions, sources, hubs,
+      mentions, sources,
       h('p', { class: 'to-top' }, h('a', { href: '#ranking' }, T.toTop)),
       h('footer', { class: 'footer' },
         h('div', {}, h('h2', {}, T.methodHeading), h('p', {}, T.methodText),
-          h('p', { class: 'footer-links' }, h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage), h('a', { href: `${pre}/methodology/#corrections` }, T.correctionsLink))),
+          h('p', { class: 'footer-links' }, h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage), h('a', { href: `${pre}/methodology/#corrections` }, T.correctionsLink), h('a', { href: `${pre}/more/` }, T.moreTitle))),
         h('div', {}, h('a', { class: 'brand', href: 'https://t.me/streamingverse', rel: 'noopener' }, h('span', {}, h('span', { class: 'brand-name' }, 'streamingverse'), h('span', { class: 'brand-score' }, '/score'))),
           h('p', {}, T.footerText), h('p', {}, T.creditLead, h('a', { href: 'https://www.yearendlists.com/', target: '_blank', rel: 'noopener noreferrer' }, 'Year-End Lists'), '.'), h('p', { lang: 'en' }, 'This product uses the TMDB API but is not endorsed or certified by TMDB.'),
           h('a', { href: 'https://www.themoviedb.org/', target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'TMDB' }, h('img', { class: 'tmdb-logo', src: '/tmdb.svg', alt: 'TMDB', width: 42, height: 30, onerror: (e) => e.target.replaceWith('themoviedb.org') }))))),

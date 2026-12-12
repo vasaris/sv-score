@@ -299,3 +299,5 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
   .top-inner:has(.top-links a[aria-current]) .sections { grid-column: 1 / -1; }
   .top-links:has(a[aria-current]) { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; gap: 16px; }
 }
+.sections a[aria-current] { color: var(--ink); border-color: var(--accent); }
+.sections a { align-self: stretch; }

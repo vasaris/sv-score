@@ -94,7 +94,7 @@ test('публичный сайт: две языковые версии, ста�
     assert.match(ruHtml, new RegExp(`og:image" content="https://${host}/og-ru\\.png"`));
     assert.match(enHtml, new RegExp(`og:url" content="https://${host}/en/"`));
     assert.doesNotMatch(ruHtml, /__ORIGIN__/);
-    for (const p of ['/methodology/', '/en/methodology/', '/sources/', '/en/sources/']) {
+    for (const p of ['/methodology/', '/en/methodology/', '/sources/', '/en/sources/', '/more/', '/en/more/']) {
       const page = await fetch(base + p);
       const html = await page.text();
       assert.equal(page.status, 200, p);

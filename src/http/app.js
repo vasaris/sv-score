@@ -87,7 +87,7 @@ export function createApp({ health, adminApi = null, adminStatic = null, ranking
       return send(res, 200, file.type, file.body, { 'X-Robots-Tag': 'noindex, nofollow' });
     }
     if (siteStatic) {
-      if (['/en', '/film', '/en/film', '/anime', '/en/anime'].includes(path)) return send(res, 302, 'text/plain; charset=utf-8', '', { Location: `${path}/` });
+      if (['/en', '/film', '/en/film', '/anime', '/en/anime', '/more', '/en/more'].includes(path)) return send(res, 302, 'text/plain; charset=utf-8', '', { Location: `${path}/` });
       const file = siteStatic.get(path.endsWith('/') ? `${path}index.html` : path);
       if (file) {
         if (!read) return send(res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed\n', { Allow: 'GET, HEAD' });
