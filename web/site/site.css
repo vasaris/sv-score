@@ -281,3 +281,21 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
   .prose .sources-table td:nth-child(2) { display: block; }
   .prose .sources-table td.src-meta { display: block; font-size: 12px; color: var(--muted); }
 }
+
+/* ссылки на чужие сводки */
+.hub-list { margin-top: 10px; border-top: 1px solid var(--line); }
+.hub-row { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.hub-cat { font-weight: 600; }
+.hub-links { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.hub-link a { font-weight: 600; }
+.hub-note { color: var(--muted); }
+@media (max-width: 700px) {
+  .hub-row { grid-template-columns: 1fr; gap: 2px; }
+  .hub-links { flex-direction: column; gap: 2px; }
+  .sections { gap: 16px; }
+}
+@media (max-width: 400px) {
+  /* Три раздела и ссылки текстовых страниц в одну строку не помещаются: ссылки уходят на свою строку. */
+  .top-inner:has(.top-links a[aria-current]) .sections { grid-column: 1 / -1; }
+  .top-links:has(a[aria-current]) { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; gap: 16px; }
+}

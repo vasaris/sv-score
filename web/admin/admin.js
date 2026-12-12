@@ -250,8 +250,8 @@ async function renderDraft(id, note) {
   // --- списки ---
   const lists = p.lists.map((l) => {
     const model = {
-      include: l.category === 'film' || l.category === 'series',
-      title: l.title, category: l.category === 'film' ? 'film' : 'series', ranking_year: l.ranking_year ?? new Date().getFullYear(),
+      include: ['film', 'series', 'anime'].includes(l.category),
+      title: l.title, category: ['film', 'anime'].includes(l.category) ? l.category : 'series', ranking_year: l.ranking_year ?? new Date().getFullYear(),
       kind: l.kind, author: l.author ?? '', list_scope: 'general', order: l.rank_type === 'unranked' ? 'unranked' : 'ranked',
       checks: l.checks ?? {}, entries: l.entries.map(entryModel), numbering: l.numbered_by_rule ?? null,
     };
@@ -278,7 +278,13 @@ async function renderDraft(id, note) {
         h('button', { type: 'button', onclick: async () => {
           res.replaceChildren(h('span', { class: 'small muted' }, 'Ищу…'));
           try {
-            const { results } = await api('GET', `/tmdb/search?type=${model.category === 'series' ? 'tv' : 'movie'}&y=${model.ranking_year}&q=${encodeURIComponent(q.value)}`);
+            // В списке аниме встречаются и сериалы, и фильмы: ищем оба типа, сериалы первыми.
+            const types = model.category === 'anime' ? ['tv', 'movie'] : [model.category === 'series' ? 'tv' : 'movie'];
+            const results = [];
+            for (const t of types) {
+              try { results.push(...(await api('GET', `/tmdb/search?type=${t}&y=${model.ranking_year}&q=${encodeURIComponent(q.value)}`)).results); }
+              catch (err) { if (types.length === 1) throw err; }
+            }
             res.replaceChildren(...(results.length ? results.map((w) => h('button', { type: 'button', class: 'link', onclick: () => {
               e.options.set(workKey(w), w); e.chosen = workKey(w); e.touched = true; searchBox.hidden = true; fill();
             } }, workLabel(w))) : [h('span', { class: 'small muted' }, 'Ничего не найдено. Можно вставить номер карточки TMDB или ссылку на неё.')]));
@@ -335,7 +341,7 @@ async function renderDraft(id, note) {
       h('div', { class: 'row' },
         h('label', {}, 'В зачёт', include),
         field('Название списка', bind(h('input', { value: model.title }), 'title'), true),
-        field('Категория', bind(h('select', {}, opt('series', 'сериалы', model.category), opt('film', 'фильмы', model.category)), 'category')),
+        field('Категория', bind(h('select', {}, opt('series', 'сериалы', model.category), opt('film', 'фильмы', model.category), opt('anime', 'аниме', model.category)), 'category')),
         field('Год', bind(h('input', { type: 'number', min: 1990, max: 2100, value: model.ranking_year }), 'ranking_year', Number))),
       h('div', { class: 'row' },
         field('Чей список', bind(h('select', {}, opt('editorial', 'редакции', model.kind), opt('personal', 'личный', model.kind)), 'kind')),
@@ -346,7 +352,7 @@ async function renderDraft(id, note) {
         failed.length === 0 ? h('span', { class: 'badge ok' }, 'проверки пройдены')
           : failed.map(([name, c]) => h('span', { class: 'badge bad', title: c.detail ?? '' }, `${CHECK_LABELS[name] ?? name}${c.detail ? `: ${c.detail}` : ''}`)),
         l.numbered_by_rule ? h('span', { class: 'badge warn' }, `места проставлены по правилу издания: ${l.numbered_by_rule === 'countdown' ? 'обратный отсчёт' : 'сверху вниз'}`) : null,
-        l.category !== 'film' && l.category !== 'series' ? h('span', { class: 'badge warn' }, `категория из разбора: ${l.category}`) : null,
+        !['film', 'series', 'anime'].includes(l.category) ? h('span', { class: 'badge warn' }, `категория из разбора: ${l.category}`) : null,
         counter),
       h('div', { class: 'row numbering' }, h('span', { class: 'small muted' }, 'Проставить места по порядку строк:'),
         h('button', { type: 'button', onclick: () => number(false) }, 'сверху вниз, 1…N'),
@@ -420,7 +426,7 @@ async function renderLists(note) {
       : l.status === 'withdrawn' ? act('Вернуть', 'restore', 'Список возвращён в зачёт.', '') : null;
     return h('tr', {},
       h('td', {}, extLink(l.canonical_url, l.title), h('div', { class: 'small muted' }, `${l.group_name}${l.author ? ` · ${l.author}` : ''}`)),
-      h('td', {}, l.category === 'series' ? 'сериалы' : 'фильмы'), h('td', {}, l.ranking_year), h('td', { class: 'h' }, l.kind === 'editorial' ? 'редакции' : 'личный'),
+      h('td', {}, { series: 'сериалы', film: 'фильмы', anime: 'аниме' }[l.category] ?? l.category), h('td', {}, l.ranking_year), h('td', { class: 'h' }, l.kind === 'editorial' ? 'редакции' : 'личный'),
       h('td', { class: 'h' }, l.entries), h('td', {}, STATUS_LABELS[l.status] ?? l.status),
       h('td', {}, (() => { const s = h('select', { 'aria-label': 'С чем сверен', onchange: async () => {
         try { await api('POST', `/lists/${l.id}/verification`, { value: s.value }); } catch (err) { shell(msg('bad', err.message)); }

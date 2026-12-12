@@ -115,7 +115,7 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
 export async function recount(sql, { year, category }) {
   return sql.begin(async (tx) => {
     // Два одновременных пересчёта одного рейтинга выстраиваются в очередь.
-    await tx`select pg_advisory_xact_lock(${7_260_413}, ${year * 10 + (category === 'film' ? 1 : category === 'series' ? 2 : 3)})`;
+    await tx`select pg_advisory_xact_lock(${7_260_413}, ${year * 10 + (category === 'film' ? 1 : category === 'series' ? 2 : category === 'anime' ? 4 : 3)})`;
     const lists = await tx`
       select l.id, l.group_id, l.kind, l.title, l.canonical_url, l.publication_date, l.verification, a.name as author, r.rank_type
         from lists l join voting_groups g on g.id = l.group_id join list_revisions r on r.id = l.current_revision

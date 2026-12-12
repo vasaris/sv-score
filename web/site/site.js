@@ -4,12 +4,20 @@ const lang = document.documentElement.lang === 'en' ? 'en' : 'ru';
 const YEAR = 2026;
 const POSTER = 'https://image.tmdb.org/t/p/w154';
 const METHODS = ['streamingverse-v1.0', 'mentions-v1', 'dftv-2026'];
-const SLICES = ['all', 'foreign', 'anime', 'doc'];
+const SECTIONS = ['series', 'film', 'anime'];
+// В разделе аниме срезы свои: сериалы и фильмы стоят в одном рейтинге.
+const slicesFor = (cat) => (cat === 'anime' ? ['all', 'tv', 'movie'] : ['all', 'foreign', 'anime', 'doc']);
+const inSlice = (w, sl) => sl === 'all' || (sl === 'foreign' && w.language && w.language !== 'en') || (sl === 'anime' && w.anime) || (sl === 'doc' && w.documentary) || (sl === 'tv' && w.kind === 'series') || (sl === 'movie' && w.kind === 'film');
+const HUBS = [
+  ['books', [['Literary Hub', 'https://lithub.com/the-ultimate-best-books-of-2025-list/', 'lithub'], ['Year-End Lists', 'https://www.yearendlists.com/category/2026-books', 'index']]],
+  ['music', [['Album of the Year', 'https://www.albumoftheyear.org/list/summary/2026/', 'summary'], ['Year-End Lists', 'https://www.yearendlists.com/category/2026-albums', 'index']]],
+  ['games', [['GOTY Recap', 'https://www.gotyrecap.com/years/2026', 'summary']]],
+];
 const CATS = ['first', 'top', 'mid', 'low', 'unranked', 'hm'];
 
 const RU = {
-  skip: 'К рейтингу', series: 'Сериалы', film: 'Фильмы', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
-  h1: { series: 'Сериалы года', film: 'Фильмы года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.',
+  skip: 'К рейтингу', series: 'Сериалы', film: 'Фильмы', anime: 'Аниме', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
+  h1: { series: 'Сериалы года', film: 'Фильмы года', anime: 'Аниме года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.',
   coverage: (l, g, early) => `${early ? 'Предварительный рейтинг' : 'Сводный рейтинг'} по ${l} ${form(l, 'списку', 'спискам', 'спискам')} ${g} ${form(g, 'издания', 'изданий', 'изданий')} и критиков.`,
   mostlyEnglish: 'Пока преобладают англоязычные источники.',
   statusWord: { forming: 'Выборка мала', preliminary: 'Предварительно', growing: 'Предварительно' }, inShort: (n) => `${n} в рейтинге`, updatedShort: (d) => `обновлено ${d}`,
@@ -24,8 +32,10 @@ const RU = {
   sourceJump: 'источники',
   notice: { forming: 'Выборка пока мала: до 10 изданий места мало что значат.', preliminary: 'Рейтинг предварительный: списков ещё немного, места будут меняться.', growing: 'Выборка растёт: места ещё меняются с каждым новым списком.' },
   method: 'Методика', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Взвешенные попадания', 'dftv-2026': 'Линейная шкала' },
-  slice: 'Срез', s: { all: 'Все', foreign: 'Неанглоязычные', anime: 'Аниме', doc: 'Документальные' },
-  searchLabel: 'Поиск', searchPh: { series: 'Название сериала', film: 'Название фильма' },
+  slice: 'Срез', s: { all: 'Все', foreign: 'Неанглоязычные', anime: 'Аниме', doc: 'Документальные', tv: 'Сериалы', movie: 'Фильмы' },
+  hubsTitle: 'Итоги года в других разделах', hubsSub: 'Книги, музыку и игры мы не считаем: их уже сводят другие. Ссылки ведут на эти сводки и на указатель списков.',
+  hubCat: { books: 'Книги', music: 'Музыка', games: 'Игры' }, hubNote: { summary: 'сводка за 2026', index: 'указатель списков 2026', lithub: 'сводка за 2025; новая обычно выходит в конце декабря' },
+  searchLabel: 'Поиск', searchPh: { series: 'Название сериала', film: 'Название фильма', anime: 'Название аниме' },
   ranking: 'Рейтинг', results: (a, b) => `Показано ${a} из ${b}`, legend: 'Как издание оценило тайтл',
   labels: ['1-е место', '2–3-е', '4–10-е', '11-е и ниже', 'список без мест', 'упоминание'],
   colTitle: 'Тайтл', colVotes: 'Издания', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Попадания', 'dftv-2026': 'Очки' },
@@ -43,13 +53,14 @@ const RU = {
     error: ['Не удалось загрузить рейтинг', 'Повторите попытку.', 'Повторить'],
     film: ['Списков фильмов пока нет', 'Рейтинг появится, когда будет добавлен первый список.', 'К сериалам'],
     series: ['Списков сериалов пока нет', 'Рейтинг появится, когда будет добавлен первый список.', null],
+    anime: ['Списков аниме пока нет', 'Профильные итоги выходят позже остальных: в конце декабря и в январе. Рейтинг появится с первым списком.', 'К сериалам'],
     empty: ['Ничего не найдено', 'Попробуйте другой запрос или срез.', 'Сбросить фильтры'],
     loading: 'Загрузка рейтинга',
   },
 };
 const EN = {
-  skip: 'Skip to ranking', series: 'TV shows', film: 'Films', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
-  h1: { series: 'TV shows of the year', film: 'Films of the year' }, subtitle: 'An aggregate of critics’ year-end lists.',
+  skip: 'Skip to ranking', series: 'TV shows', film: 'Films', anime: 'Anime', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
+  h1: { series: 'TV shows of the year', film: 'Films of the year', anime: 'Anime of the year' }, subtitle: 'An aggregate of critics’ year-end lists.',
   coverage: (l, g, early) => `${early ? 'A preliminary ranking' : 'An aggregate ranking'} from ${l} ${l === 1 ? 'list' : 'lists'} by ${g} ${g === 1 ? 'publication or critic' : 'publications and critics'}.`,
   mostlyEnglish: 'English-language sources dominate so far.',
   statusWord: { forming: 'Early sample', preliminary: 'Preliminary', growing: 'Preliminary' }, inShort: (n) => `${n} ranked`, updatedShort: (d) => `updated ${d}`,
@@ -64,8 +75,10 @@ const EN = {
   sourceJump: 'sources',
   notice: { forming: 'Early sample: rankings are unstable with fewer than 10 publications.', preliminary: 'Preliminary ranking: there are few lists yet and places will move.', growing: 'The sample is growing: places still move with every new list.' },
   method: 'Scoring method', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Weighted mentions', 'dftv-2026': 'Linear scale' },
-  slice: 'Filter', s: { all: 'All', foreign: 'Non-English', anime: 'Anime', doc: 'Documentaries' },
-  searchLabel: 'Search', searchPh: { series: 'Search TV shows', film: 'Search films' },
+  slice: 'Filter', s: { all: 'All', foreign: 'Non-English', anime: 'Anime', doc: 'Documentaries', tv: 'Series', movie: 'Films' },
+  hubsTitle: 'Year-end lists elsewhere', hubsSub: 'We do not rank books, music or games: others already aggregate them. The links lead to those aggregates and to a list index.',
+  hubCat: { books: 'Books', music: 'Music', games: 'Games' }, hubNote: { summary: '2026 aggregate', index: 'index of 2026 lists', lithub: '2025 aggregate; the new one usually comes out in late December' },
+  searchLabel: 'Search', searchPh: { series: 'Search TV shows', film: 'Search films', anime: 'Search anime' },
   ranking: 'Ranking', results: (a, b) => `Showing ${a} of ${b}`, legend: 'How a publication rated the title',
   labels: ['1st place', '2nd–3rd', '4th–10th', '11th and below', 'unranked list', 'mention'],
   colTitle: 'Title', colVotes: 'Publications', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Mentions', 'dftv-2026': 'Points' },
@@ -83,6 +96,7 @@ const EN = {
     error: ['Could not load ranking', 'Please try again.', 'Retry'],
     film: ['No film lists yet', 'The ranking will appear after the first list is added.', 'View TV shows'],
     series: ['No TV lists yet', 'The ranking will appear after the first list is added.', null],
+    anime: ['No anime lists yet', 'Anime year-end lists come out later than the rest, in late December and January. The ranking will appear with the first list.', 'View TV shows'],
     empty: ['No results', 'Try a different query or filter.', 'Clear filters'],
     loading: 'Loading ranking',
   },
@@ -121,13 +135,14 @@ const safeUrl = (u) => { try { const x = new URL(u); return x.protocol === 'http
 
 const qs = new URLSearchParams(location.search);
 const state = {
-  cat: qs.get('c') === 'film' || /\/film\/?$/.test(location.pathname) ? 'film' : 'series',
+  cat: SECTIONS.find((c) => c !== 'series' && (qs.get('c') === c || new RegExp(`/${c}/?$`).test(location.pathname))) ?? 'series',
   method: METHODS.includes(qs.get('m')) ? qs.get('m') : METHODS[0],
-  slice: SLICES.includes(qs.get('f')) ? qs.get('f') : 'all',
+  slice: 'all',
   query: '',
   open: new Set(),
   data: null,
 };
+if (slicesFor(state.cat).includes(qs.get('f'))) state.slice = qs.get('f');
 function query() {
   const p = new URLSearchParams();
   if (state.method !== METHODS[0]) p.set('m', state.method);
@@ -137,7 +152,7 @@ function query() {
 }
 function syncUrl() {
   // Раздел живёт в адресе: у фильмов свой путь, чтобы у ссылки было своё превью.
-  const tail = state.cat === 'film' ? 'film/' : '';
+  const tail = state.cat === 'series' ? '' : `${state.cat}/`;
   history.replaceState(null, '', `${lang === 'ru' ? '/' : '/en/'}${tail}${query()}${location.hash}`);
   langLink.href = `${lang === 'ru' ? '/en/' : '/'}${tail}${query()}`;
 }
@@ -178,9 +193,11 @@ const results = h('span', { class: 'results', 'aria-live': 'polite' });
 const content = h('div', { id: 'ranking', tabindex: '-1', 'aria-live': 'polite' });
 const mentions = h('section', { id: 'mentions', class: 'below', hidden: true });
 const sources = h('section', { id: 'sources', class: 'below', hidden: true });
+const hubs = h('section', { id: 'elsewhere', class: 'below hubs' });
 const search = h('input', { type: 'search', id: 'search', autocomplete: 'off', oninput: () => { state.query = search.value.trim().toLocaleLowerCase(); draw(); } });
 const methodSel = h('select', { id: 'method', onchange: () => { state.method = methodSel.value; load(); } }, METHODS.map((m) => h('option', { value: m }, matchMedia('(max-width: 700px)').matches && T.mShort[m] ? T.mShort[m] : T.m[m])));
-const sliceSel = h('select', { id: 'slice', onchange: () => { state.slice = sliceSel.value; syncUrl(); draw(); } }, SLICES.map((s) => h('option', { value: s }, T.s[s])));
+const sliceSel = h('select', { id: 'slice', onchange: () => { state.slice = sliceSel.value; syncUrl(); draw(); } });
+const fillSlices = () => { sliceSel.replaceChildren(...slicesFor(state.cat).map((s) => h('option', { value: s }, T.s[s]))); sliceSel.value = state.slice; };
 const langLink = h('a', { class: 'lang', hreflang: lang === 'ru' ? 'en' : 'ru', 'aria-label': T.otherLangLabel }, T.otherLang);
 const toastEl = h('div', { id: 'toast', role: 'status', hidden: true });
 const sectionInputs = {};
@@ -194,7 +211,8 @@ function toast(text) {
 }
 
 function setSection(cat) {
-  state.cat = cat; state.slice = 'all'; state.query = ''; search.value = ''; sliceSel.value = 'all';
+  state.cat = cat; state.slice = 'all'; state.query = ''; search.value = '';
+  fillSlices();
   state.data = null; state.open.clear();
   sectionInputs[cat].checked = true;
   load();
@@ -203,13 +221,16 @@ function setSection(cat) {
 const pre = lang === 'ru' ? '' : '/en';
 
 function frame() {
+  hubs.replaceChildren(h('h2', {}, T.hubsTitle), h('p', { class: 'subtext' }, T.hubsSub),
+    h('div', { class: 'hub-list' }, HUBS.map(([cat, links]) => h('div', { class: 'hub-row' }, h('span', { class: 'hub-cat' }, T.hubCat[cat]),
+      h('span', { class: 'hub-links' }, links.map(([name, url, note]) => h('span', { class: 'hub-link' }, h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, name), h('span', { class: 'hub-note' }, ` · ${T.hubNote[note]}`))))))));
   const brand = () => [h('img', { class: 'brand-avatar', src: '/avatar.png', alt: '', width: 28, height: 28 }), h('span', {}, h('span', { class: 'brand-name' }, 'streamingverse'), h('span', { class: 'brand-score' }, '/score'))];
   const sec = (cat) => {
     sectionInputs[cat] = h('input', { type: 'radio', name: 'section', value: cat, checked: state.cat === cat, onchange: () => setSection(cat) });
     return h('label', {}, sectionInputs[cat], T[cat]);
   };
   methodSel.value = state.method;
-  sliceSel.value = state.slice;
+  fillSlices();
   tools.replaceChildren(
     h('div', { class: 'controls' },
       h('label', { class: 'vh', for: 'method' }, T.method), methodSel,
@@ -220,7 +241,7 @@ function frame() {
   app.replaceChildren(
     h('header', { class: 'top' }, h('div', { class: 'shell top-inner' },
       h('a', { class: 'brand', href: lang === 'ru' ? '/' : '/en/', 'aria-label': 'Streamingverse Score' }, brand()),
-      h('nav', { class: 'sections', 'aria-label': T.section }, sec('series'), sec('film')),
+      h('nav', { class: 'sections', 'aria-label': T.section }, SECTIONS.map(sec)),
       h('div', { class: 'top-links' },
         h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage),
         h('a', { class: 'channel', href: 'https://t.me/streamingverse', rel: 'noopener', 'aria-label': 'Telegram @streamingverse' }, 'Telegram'),
@@ -229,7 +250,7 @@ function frame() {
       h('section', { class: 'intro', 'aria-labelledby': 'page-title' }, h('div', { class: 'intro-head' }, h1, aboutBtn), counts, aboutPanel),
       tools,
       content,
-      mentions, sources,
+      mentions, sources, hubs,
       h('p', { class: 'to-top' }, h('a', { href: '#ranking' }, T.toTop)),
       h('footer', { class: 'footer' },
         h('div', {}, h('h2', {}, T.methodHeading), h('p', {}, T.methodText),
@@ -329,15 +350,14 @@ function status(kind) {
       Array.from({ length: 4 }, () => h('div', { class: 'skeleton-row' }, h('i'), h('b'), h('span'))));
   }
   const [title, text, action] = T.status[kind];
-  const act = { error: load, film: () => { setSection('series'); }, empty: () => { state.slice = 'all'; state.query = ''; search.value = ''; sliceSel.value = 'all'; syncUrl(); draw(); search.focus(); } }[kind];
+  const act = { error: load, film: () => { setSection('series'); }, anime: () => { setSection('series'); }, empty: () => { state.slice = 'all'; state.query = ''; search.value = ''; sliceSel.value = 'all'; syncUrl(); draw(); search.focus(); } }[kind];
   return h('div', { class: 'status' }, h('h2', {}, title), h('p', {}, text), action && act ? h('button', { class: 'outline', type: 'button', onclick: act }, action) : null);
 }
 
 // ---------- отрисовка данных ----------
 
 function matches(w) {
-  const bySlice = state.slice === 'all' || (state.slice === 'foreign' && w.language && w.language !== 'en') || (state.slice === 'anime' && w.anime) || (state.slice === 'doc' && w.documentary);
-  return bySlice && (!state.query || `${w.title} ${w.title_original ?? ''} ${w.title_ru ?? ''} ${(w.aka ?? []).join(' ')}`.toLocaleLowerCase().includes(state.query));
+  return inSlice(w, state.slice) && (!state.query || `${w.title} ${w.title_original ?? ''} ${w.title_ru ?? ''} ${(w.aka ?? []).join(' ')}`.toLocaleLowerCase().includes(state.query));
 }
 
 function head(data) {
@@ -372,7 +392,6 @@ function draw() {
   head(data);
   const scored = data.rows.filter((r) => r.score > 0);
   const hmOnly = data.rows.filter((r) => r.score === 0);
-  const inSlice = (w, sl) => sl === 'all' || (sl === 'foreign' && w.language && w.language !== 'en') || (sl === 'anime' && w.anime) || (sl === 'doc' && w.documentary);
   for (const o of sliceSel.options) o.textContent = o.value === 'all' ? T.s.all : `${T.s[o.value]} · ${scored.filter((r) => inSlice(r.work, o.value)).length}`;
   const visible = scored.filter((r) => matches(r.work));
   const ms = hmOnly.filter((r) => matches(r.work));

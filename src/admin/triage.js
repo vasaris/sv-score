@@ -24,7 +24,7 @@ export function triage(draft, group) {
   if (p.complete === false) red.push('текст страницы неполный');
   if (!p.match) red.push('позиции не сопоставлялись');
   for (const l of lists) {
-    if (l.category !== 'film' && l.category !== 'series') red.push('категория не определена');
+    if (!['film', 'series', 'anime'].includes(l.category)) red.push('категория не определена');
     if (!Number.isInteger(l.ranking_year)) red.push('год не определён');
     if (l.kind === 'personal' && !(typeof l.author === 'string' && l.author.trim())) red.push('у личного списка нет автора');
     const failed = Object.values(l.checks ?? {}).filter((c) => c && c.ok === false).length;

@@ -14,7 +14,7 @@ export class AdminError extends Error {
 }
 const bad = (code, message) => new AdminError(400, code, message);
 
-const CATEGORIES = ['film', 'series'];
+const CATEGORIES = ['film', 'series', 'anime'];
 const SCOPES = ['general', 'regional', 'genre', 'international', 'other'];
 
 function slugify(name) {
@@ -127,7 +127,7 @@ export function createStore(sql) {
     if (!d || typeof d !== 'object') throw bad('list', 'нет решения по списку');
     if (!Number.isInteger(d.group_id)) throw bad('group', 'не выбрана группа');
     if (!['editorial', 'personal'].includes(d.kind)) throw bad('kind', 'тип списка');
-    if (!CATEGORIES.includes(d.category)) throw bad('category', 'категория: film или series');
+    if (!CATEGORIES.includes(d.category)) throw bad('category', 'категория: film, series или anime');
     if (!Number.isInteger(d.ranking_year) || d.ranking_year < 1990 || d.ranking_year > 2100) throw bad('year', 'год рейтинга');
     if (!SCOPES.includes(d.list_scope ?? 'general')) throw bad('scope', 'охват списка');
     if (typeof d.title !== 'string' || d.title.trim().length === 0 || d.title.length > 300) throw bad('title', 'название списка');
@@ -149,7 +149,8 @@ export function createStore(sql) {
       const okExisting = w && Number.isInteger(w.work_id) && w.work_id > 0;
       if (okExisting) return { raw_title: e.raw_title, entry_type: e.entry_type, rank, season_number: season, work: { work_id: w.work_id } };
       if (!okTmdb && !okManual) throw bad('entry', `позиция ${i + 1} («${e.raw_title.slice(0, 60)}»): не выбрано произведение`);
-      if (okTmdb && (w.tmdb_type === 'tv') !== (d.category === 'series')) throw bad('entry', `позиция ${i + 1}: тип произведения не совпадает с категорией списка`);
+      // В списке аниме рядом стоят сериалы и фильмы: тип карточки с разделом не сверяется.
+      if (okTmdb && d.category !== 'anime' && (w.tmdb_type === 'tv') !== (d.category === 'series')) throw bad('entry', `позиция ${i + 1}: тип произведения не совпадает с категорией списка`);
       return { raw_title: e.raw_title, entry_type: e.entry_type, rank, season_number: season,
         work: okTmdb ? { tmdb_type: w.tmdb_type, tmdb_id: w.tmdb_id } : { manual: true } };
     });
@@ -164,11 +165,11 @@ export function createStore(sql) {
   async function upsertWork(tx, category, entry, details) {
     if (entry.work.work_id) {
       const [w] = await tx`select id, kind from works where id = ${entry.work.work_id}`;
-      if (!w || w.kind !== category) throw bad('entry', `«${entry.raw_title.slice(0, 60)}»: произведение не найдено или другой категории`);
+      if (!w || (category === 'anime' ? !['series', 'film'].includes(w.kind) : w.kind !== category)) throw bad('entry', `«${entry.raw_title.slice(0, 60)}»: произведение не найдено или другой категории`);
       return w.id;
     }
     if (entry.work.manual) {
-      const [row] = await tx`insert into works (kind, title_original) values (${category}, ${entry.raw_title.trim()}) returning id`;
+      const [row] = await tx`insert into works (kind, title_original, is_anime) values (${category === 'anime' ? 'series' : category}, ${entry.raw_title.trim()}, ${category === 'anime'}) returning id`;
       return row.id;
     }
     const [existing] = await tx`select id from works where tmdb_type = ${entry.work.tmdb_type} and tmdb_id = ${entry.work.tmdb_id}`;

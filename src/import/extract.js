@@ -27,7 +27,8 @@ const SYSTEM = `Ты извлекаешь итоговые списки года
 8. declared_size — число позиций, которое заявляет сам материал (заголовок «The 10 Best…», «Топ-25»); не заявлено — null.
 9. kind: "editorial" — список редакции или издания в целом; "personal" — личный список названного автора.
 10. complete: false, если текст обрывается, список явно продолжается на следующей странице или закрыт подпиской. Тогда верни то, что видно, и объясни в notes.
-11. Если на странице нет итогового списка года — верни пустой lists и объясни в notes.`;
+11. category: "anime" — список именно аниме (лучшие аниме года: сериалы, фильмы или вместе); аниме внутри общего списка сериалов или фильмов категорию списка не меняет.
+12. Если на странице нет итогового списка года — верни пустой lists и объясни в notes.`;
 
 // Структурированный вывод (output_config.format): ответ — JSON строго по схеме.
 // Принудительный вызов инструмента (tool_choice tool/any) новые модели отклоняют с 400.
@@ -46,7 +47,7 @@ const SCHEMA = Object.freeze({
           required: ['title', 'category', 'ranking_year', 'kind', 'author', 'rank_type', 'declared_size', 'entries'],
           properties: {
             title: { type: 'string' },
-            category: { type: 'string', enum: ['film', 'series', 'game', 'other'] },
+            category: { type: 'string', enum: ['film', 'series', 'anime', 'game', 'other'] },
             ranking_year: { type: ['integer', 'null'] },
             kind: { type: 'string', enum: ['editorial', 'personal'] },
             author: { type: ['string', 'null'] },
@@ -105,7 +106,7 @@ export function validateExtraction(x) {
     lower(l, 'category'); lower(l, 'kind'); lower(l, 'rank_type');
     if (Array.isArray(l.entries)) for (const e of l.entries) lower(e, 'entry_type');
     if (!str(l.title)) bad('список без названия');
-    if (!['film', 'series', 'game', 'other'].includes(l.category)) bad('категория');
+    if (!['film', 'series', 'anime', 'game', 'other'].includes(l.category)) bad('категория');
     if (!['editorial', 'personal'].includes(l.kind)) bad('kind');
     if (!['ranked', 'unranked', 'mixed'].includes(l.rank_type)) bad('rank_type');
     if (!intOrNull(l.ranking_year) || !intOrNull(l.declared_size)) bad('числа списка');

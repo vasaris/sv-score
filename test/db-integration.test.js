@@ -214,6 +214,24 @@ test('закрытая часть на настоящей базе: импорт
     assert.equal(redo.body.duplicate, false);
     assert.equal((await sql`select status from import_drafts where id = ${redo.body.id}`)[0].status, 'new');
 
+    // раздел «Аниме»: тот же материал подтверждается как список аниме; сериалы и фильмы стоят рядом
+    const redoDraft = (await call('GET', `/admin/api/drafts/${redo.body.id}`)).body.draft;
+    const animeEntries = redoDraft.payload.lists[0].entries.map((e) => ({ raw_title: e.raw_title, entry_type: e.entry_type,
+      rank: e.source_rank, season_number: e.season_number, work: { work_id: Number(e.match.work.work_id) } }));
+    animeEntries[0].work = { tmdb_type: 'movie', tmdb_id: 106 };
+    const asSeries = { lists: [{ ...decision().lists[0], entries: animeEntries }] };
+    assert.equal((await call('POST', `/admin/api/drafts/${redo.body.id}/approve`, asSeries)).status, 400, 'в списке сериалов карточка фильма не проходит');
+    const asAnime = { lists: [{ ...decision().lists[0], category: 'anime', title: 'The 5 Best Anime of 2026', entries: animeEntries }] };
+    const animeOk = await call('POST', `/admin/api/drafts/${redo.body.id}/approve`, asAnime);
+    assert.equal(animeOk.status, 200, JSON.stringify(animeOk.body));
+    const animePub = await (await fetch(`${base}/api/rankings/2026/anime`)).json();
+    assert.equal(animePub.category, 'anime');
+    assert.equal(animePub.rows.length, 6);
+    assert.equal(animePub.groups, 1);
+    assert.ok(animePub.rows.some((r) => r.work.tmdb.type === 'movie'), 'фильм в рейтинге аниме');
+    assert.equal((await sql`select count(*)::int as n from ranking_current where category = 'anime'`)[0].n, 3);
+    assert.equal((await fetch(`${base}/api/rankings/2026/game`)).status, 404);
+
     // выход гасит сессию в базе
     await call('POST', '/admin/api/logout', {});
     assert.equal((await sql`select count(*)::int as n from admin_sessions`)[0].n, 0);
