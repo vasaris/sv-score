@@ -14,6 +14,7 @@ const RU = {
   mostlyEnglish: 'Пока преобладают англоязычные источники.',
   statusWord: { forming: 'Выборка мала', preliminary: 'Предварительно', growing: 'Предварительно' }, inShort: (n) => `${n} в рейтинге`, updatedShort: (d) => `обновлено ${d}`,
   splitTitle: (n) => `Очки списка поделены на ${n}: столько личных списков этого издания в зачёте`, byIndex: 'по указателю', byIndexTitle: 'Список внесён по указателю Year-End Lists, с оригиналом пока не сверен',
+  ofTotal: (n) => ` из ${n}`, legendLead: 'Сколько изданий назвали тайтл и как высоко поставили:',
   about: 'О рейтинге', whoCounted: 'Чьи списки учтены', allSources: 'Все источники', toTop: 'К рейтингу ↑', pubsShort: (n) => `${n} изд.`,
   found: (a, b, n) => `В рейтинге — ${a} из ${b}${n ? ` · Без очков — ${n}` : ''}`,
   mShort: { 'mentions-v1': 'Взв. попадания' }, labelsShort: ['1-е', '2–3', '4–10', '11+', 'Без мест', 'Упом.'], inRanking: (n) => `${plural(n, 'тайтл', 'тайтла', 'тайтлов')} в рейтинге`, excluded: (n) => `вне зачёта: ${n}`, mentionedMore: (n) => `ещё ${n} ${form(n, 'упомянут', 'упомянуты', 'упомянуты')}`,
@@ -52,6 +53,7 @@ const EN = {
   mostlyEnglish: 'English-language sources dominate so far.',
   statusWord: { forming: 'Early sample', preliminary: 'Preliminary', growing: 'Preliminary' }, inShort: (n) => `${n} ranked`, updatedShort: (d) => `updated ${d}`,
   splitTitle: (n) => `List points divided by ${n}: that many individual lists from this publication are counted`, byIndex: 'via index', byIndexTitle: 'Entered from the Year-End Lists index, not yet checked against the original',
+  ofTotal: (n) => ` of ${n}`, legendLead: 'How many publications named the title, and how high:',
   about: 'About', whoCounted: 'Whose lists are counted', allSources: 'All sources', toTop: 'Back to ranking ↑', pubsShort: (n) => `${n} pubs`,
   found: (a, b, n) => `Ranked: ${a} of ${b}${n ? ` · No points: ${n}` : ''}`,
   mShort: { 'mentions-v1': 'Wtd mentions' }, labelsShort: ['1st', '2–3', '4–10', '11+', 'Unranked', 'Mention'], inRanking: (n) => `${n} ${n === 1 ? 'title' : 'titles'} ranked`, excluded: (n) => `out of scope: ${n}`, mentionedMore: (n) => `${n} more mentioned`,
@@ -148,8 +150,15 @@ const catOf = (v) => {
 };
 const posText = (v) => (v.type === 'hm' ? T.pos.hm : v.rank === null ? T.pos.un(v.of) : Array.isArray(v.rank) ? T.pos.tie(v.rank[0], v.rank[1], v.of) : T.pos.rank(v.rank, v.of));
 const mark = (v) => h('span', { class: `mark ${catOf(v)}`, 'aria-hidden': 'true', title: `${v.source} · ${T.labels[CATS.indexOf(catOf(v))]}` });
-const voteGroups = (votes) => h('span', { class: 'vote-groups' }, CATS.map((c) => [c, votes.filter((v) => catOf(v) === c).length]).filter((x) => x[1])
-  .map(([c, n]) => h('span', { class: 'vg' }, h('span', { class: `mark ${c}` }), n)));
+// Полоса голосов: вся длина — все издания рейтинга, закрашенная часть — те, кто назвал тайтл; цвет — насколько высоко.
+const voteBar = (votes, total) => {
+  const bar = h('span', { class: 'vote-bar' });
+  // Ширина сегмента задаётся через свойство элемента: встроенные стили в разметке запрещены политикой безопасности.
+  const add = (cls, n) => { const el = h('span', { class: cls }); el.style.flex = `${n} 0 0`; bar.append(el); };
+  for (const c of CATS) { const n = votes.filter((v) => catOf(v) === c).length; if (n) add(`seg ${c}`, n); }
+  if (total > votes.length) add('rest', total - votes.length);
+  return bar;
+};
 const voteSummary = (votes) => CATS.map((c, i) => [votes.filter((v) => catOf(v) === c).length, T.labels[i]]).filter((x) => x[0]).map((x) => `${x[1]}: ${x[0]}`).join('; ');
 
 // ---------- каркас ----------
@@ -205,7 +214,7 @@ function frame() {
       h('label', { class: 'vh', for: 'slice' }, T.slice), sliceSel,
       h('div', { class: 'search-wrap' }, h('label', { class: 'vh', for: 'search' }, T.searchLabel), h('span', { class: 'search-icon', 'aria-hidden': 'true' }), search)),
     h('div', { class: 'legend-row' }, results,
-      h('div', { class: 'legend', role: 'group', 'aria-label': T.legend }, CATS.map((c, i) => h('span', { class: 'legend-item' }, h('span', { class: `mark ${c}`, 'aria-hidden': 'true' }), h('span', { class: 'wide-only' }, T.labels[i]), h('span', { class: 'narrow-only' }, T.labelsShort[i]))))));
+      h('div', { class: 'legend', role: 'group', 'aria-label': T.legend }, h('span', { class: 'legend-lead wide-only' }, T.legendLead), CATS.map((c, i) => h('span', { class: 'legend-item' }, h('span', { class: `mark ${c}`, 'aria-hidden': 'true' }), h('span', { class: 'wide-only' }, T.labels[i]), h('span', { class: 'narrow-only' }, T.labelsShort[i]))))));
   app.replaceChildren(
     h('header', { class: 'top' }, h('div', { class: 'shell top-inner' },
       h('a', { class: 'brand', href: lang === 'ru' ? '/' : '/en/', 'aria-label': 'Streamingverse Score' }, brand()),
@@ -295,7 +304,7 @@ function row(r, { tied = false, mention = false, index = 0 } = {}) {
     h('span', { class: 'rank-no', 'aria-hidden': 'true' }, mention ? '' : r.place),
     poster,
     h('span', { class: 'title-block' }, h('span', { class: 'title-name' }, w.title), meta ? h('span', { class: 'meta wide-only' }, meta) : null, h('span', { class: 'meta narrow-only' }, metaShort)),
-    h('span', { class: 'vote-cell', 'aria-hidden': 'true' }, h('span', { class: 'vote-count' }, pubs), h('span', { class: 'votes' }, sorted.map(mark)), voteGroups(sorted)),
+    h('span', { class: 'vote-cell', 'aria-hidden': 'true' }, h('span', { class: 'vote-count' }, pubs, h('span', { class: 'vote-of' }, T.ofTotal(state.data?.groups ?? pubs))), voteBar(sorted, state.data?.groups ?? pubs)),
     h('span', { class: 'score-num', 'aria-hidden': 'true' }, mention && r.score === 0 ? '—' : num(r.score)),
     h('span', { class: 'chevron', 'aria-hidden': 'true' }));
   return h('article', { class: `entry${tied ? ' tied' : ''}${mention ? ' mention' : ''}`, id }, btn, detail);
