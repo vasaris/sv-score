@@ -93,7 +93,7 @@ h1 { font-size: 28px; line-height: 1.15; letter-spacing: -.035em; font-weight: 7
 
 /* таблица */
 .ledger { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.colhead, .row-toggle { display: grid; grid-template-columns: 28px 36px minmax(0, 1fr) 262px 64px 12px; column-gap: 14px; align-items: center; text-align: left; padding-inline: 14px; }
+.colhead, .row-toggle { display: grid; grid-template-columns: 28px 36px minmax(0, 1fr) 262px 68px 12px; column-gap: 14px; align-items: center; text-align: left; padding-inline: 14px; }
 .colhead { height: 30px; font-size: 11px; font-weight: 600; color: var(--muted); background: #FAFAFB; border-bottom: 1px solid var(--line); }
 .colhead .head-title { grid-column: 2 / 4; }
 .colhead .head-score { text-align: right; }
@@ -139,6 +139,8 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
 
 /* нижние блоки */
 .below { margin-top: 28px; }
+.below-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.below-head a { font-size: 13px; font-weight: 600; white-space: nowrap; }
 .below h2 { font-size: 16px; font-weight: 650; letter-spacing: -.02em; }
 .below .subtext { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .below .ledger, .source-list { margin-top: 10px; }
@@ -212,6 +214,10 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
   .source-row { grid-template-columns: 1fr auto; gap: 2px 12px; }
   .source-row span:nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
   .footer { grid-template-columns: 1fr; gap: 18px; margin-top: 24px; }
+  .entry.mention .row-toggle { grid-template-columns: 36px minmax(0, 1fr) 10px; grid-template-areas: 'poster title chev' 'poster votes chev'; }
+  .entry.mention .rank-no, .entry.mention .score-num { display: none; }
+  .source-row { position: relative; }
+  .source-row a::after { content: ''; position: absolute; inset: 0; }
 }
 
 /* шапка: ссылки на страницы */
@@ -220,10 +226,10 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
 .top-links a[aria-current] { color: var(--ink); font-weight: 600; }
 
 /* текстовые страницы */
-.prose { max-width: 760px; padding: 22px 0 8px; }
+.prose { max-width: 760px; padding: 22px 0 8px; font-size: 15px; line-height: 22px; }
 .prose.wide { max-width: 1040px; }
 .prose h2 { margin: 26px 0 8px; font-size: 17px; font-weight: 650; letter-spacing: -.02em; }
-.prose p, .prose li { max-width: 72ch; }
+.prose p, .prose li { max-width: 64ch; }
 .prose p + p, .prose ul + p, .prose .table-scroll + p { margin-top: 8px; }
 .prose .lede { margin-top: 6px; color: var(--muted); }
 .prose ul { margin: 8px 0 0; padding-left: 18px; }
@@ -235,11 +241,28 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
 .prose tr:last-child td { border-bottom: 0; }
 .prose table.points th, .prose table.points td { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .prose table.points th:first-child { text-align: left; }
-.sources-table td:nth-child(3) { font-variant-numeric: tabular-nums; }
+.sources-table td.num { font-variant-numeric: tabular-nums; }
+.sources-table .nowrap { white-space: nowrap; }
+.sources-table .src-meta { display: none; }
+.points-split { display: none; }
 .footer-slim { display: block; }
 .footer-slim a { margin-right: 14px; }
 .footer-links { display: flex; gap: 14px; margin-top: 8px; }
 .tmdb-logo { display: block; height: 30px; width: auto; margin-top: 10px; }
 @media (max-width: 700px) {
   .top-links a:not(.lang) { display: none; }
+  .top-links:has(a[aria-current]) { grid-column: 2; grid-row: 2; gap: 10px; font-size: 12.5px; }
+  .top-inner:has(.top-links a[aria-current]) .sections { grid-column: 1; gap: 12px; font-size: 13px; }
+  .top-links:has(a[aria-current]) a:not([href^="https://t.me"]) { display: inline-flex; align-items: center; min-height: 44px; }
+  .top-links:has(a[aria-current]) a.lang { min-width: 28px; margin-right: -6px; }
+  .prose table.points.full { display: none; }
+  .points-split { display: block; }
+  .points-split table + table { margin-top: 8px; }
+  .sources-table thead { display: none; }
+  .prose table.sources-table, .sources-table tbody { display: block; border: 0; background: none; }
+  .sources-table tr { display: block; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .prose .sources-table td { display: none; padding: 0; border: 0; }
+  .prose .sources-table td:nth-child(1) { display: block; font-weight: 600; }
+  .prose .sources-table td:nth-child(2) { display: block; }
+  .prose .sources-table td.src-meta { display: block; font-size: 12px; color: var(--muted); }
 }

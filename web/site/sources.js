@@ -3,9 +3,9 @@
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ru';
 const YEAR = 2026;
 const T = lang === 'ru'
-  ? { cats: { series: 'Сериалы', film: 'Фильмы' }, th: ['Издание', 'Список', 'Позиций', 'Тип', 'В зачёте'], ranked: 'с местами', unranked: 'без мест', mentions: 'упоминания', marks: 'только отметки', yes: 'да', no: 'нет, учтён редакционный список',
+  ? { cats: { series: 'Сериалы', film: 'Фильмы' }, th: ['Издание', 'Список', 'Позиций', 'Тип', 'В зачёте'], ranked: 'с местами', unranked: 'без мест', mentions: 'упоминания', marks: 'только отметки', yes: 'да', no: 'нет, учтён редакционный список', notCounted: 'не в зачёте: учтён редакционный список',
       none: 'Списков пока нет.', error: 'Не удалось загрузить список источников. Обновите страницу.', total: (l, p) => `Списков: ${l}, изданий: ${p}.` }
-  : { cats: { series: 'TV shows', film: 'Films' }, th: ['Publication', 'List', 'Entries', 'Type', 'Counted'], ranked: 'ranked', unranked: 'unranked', mentions: 'mentions', marks: 'marks only', yes: 'yes', no: 'no, the editorial list is counted',
+  : { cats: { series: 'TV shows', film: 'Films' }, th: ['Publication', 'List', 'Entries', 'Type', 'Counted'], ranked: 'ranked', unranked: 'unranked', mentions: 'mentions', marks: 'marks only', yes: 'yes', no: 'no, the editorial list is counted', notCounted: 'not counted: the editorial list is',
       none: 'No lists yet.', error: 'Could not load the sources. Reload the page.', total: (l, p) => `${l} lists from ${p} publications.` };
 
 function h(tag, attrs = {}, ...children) {
@@ -31,10 +31,11 @@ function section(cat, data) {
     return h('tr', {},
       h('td', {}, s.name),
       h('td', {}, href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, l.title) : l.title, l.author ? h('span', { class: 'muted' }, ` · ${l.author}`) : null),
-      h('td', {}, l.supplement ? l.mentions : l.size), h('td', {}, l.supplement ? T.mentions : l.rank_type === 'unranked' ? T.unranked : T.ranked), h('td', {}, l.supplement ? T.marks : l.counted ? T.yes : T.no));
+      h('td', { class: 'num' }, l.supplement ? l.mentions : l.size), h('td', { class: 'nowrap' }, l.supplement ? T.mentions : l.rank_type === 'unranked' ? T.unranked : T.ranked), h('td', {}, l.supplement ? T.marks : l.counted ? T.yes : T.no),
+      h('td', { class: 'src-meta' }, `${l.supplement ? l.mentions : l.size} · ${l.supplement ? T.mentions : l.rank_type === 'unranked' ? T.unranked : T.ranked}${l.supplement ? ` · ${T.marks}` : l.counted ? '' : ` · ${T.notCounted}`}`));
   }));
   return [head, h('p', { class: 'muted' }, T.total(data.lists, data.groups)),
-    h('div', { class: 'table-scroll' }, h('table', { class: 'sources-table' }, h('thead', {}, h('tr', {}, T.th.map((x) => h('th', {}, x)))), h('tbody', {}, rows)))];
+    h('div', { class: 'table-scroll' }, h('table', { class: 'sources-table' }, h('thead', {}, h('tr', {}, T.th.map((x) => h('th', {}, x)), h('th', { class: 'src-meta' }))), h('tbody', {}, rows)))];
 }
 
 const app = document.getElementById('sources-app');

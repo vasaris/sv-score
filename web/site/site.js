@@ -27,7 +27,7 @@ const RU = {
   labels: ['1-е место', '2–3-е', '4–10-е', '11-е и ниже', 'список без мест', 'упоминание'],
   colTitle: 'Тайтл', colVotes: 'Издания', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Попадания', 'dftv-2026': 'Очки' },
   unit: { 'streamingverse-v1.0': 'очки', 'mentions-v1': 'попадания', 'dftv-2026': 'очки' },
-  tie: (p, n, s) => `${p}-е место делят ${plural(n, 'тайтл', 'тайтла', 'тайтлов')}: у каждого ${s}`, rank: 'Место',
+  tie: (p, n, s) => `${p}-е место делят ${plural(n, 'тайтл', 'тайтла', 'тайтлов')}: у каждого ${s}`, tieOne: (p, k) => `Делит ${p}-е место ещё с ${k} ${form(k, 'тайтлом', 'тайтлами', 'тайтлами')}`, rank: 'Место',
   votesHead: (g, l) => g === l ? `Голоса: ${T.publications(g)}` : `Голоса: ${T.publications(g)}, ${T.lists(l)}`, copy: 'Скопировать ссылку', copied: 'Ссылка скопирована', copyPrompt: 'Скопируйте ссылку',
   th: ['Издание', 'Позиция', 'Сезон', 'Очки'],
   pos: { hm: 'Упоминание', un: (of) => `Без мест, ${of} поз.`, rank: (r, of) => `${r}-е из ${of}`, tie: (a, b, of) => `${a}–${b}-е из ${of}` },
@@ -64,7 +64,7 @@ const EN = {
   labels: ['1st place', '2nd–3rd', '4th–10th', '11th and below', 'unranked list', 'mention'],
   colTitle: 'Title', colVotes: 'Publications', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Mentions', 'dftv-2026': 'Points' },
   unit: { 'streamingverse-v1.0': 'pts', 'mentions-v1': 'mentions', 'dftv-2026': 'pts' },
-  tie: (p, n, s) => `${n} titles share rank ${p} with ${s} each`, rank: 'Rank',
+  tie: (p, n, s) => `${n} titles share rank ${p} with ${s} each`, tieOne: (p, k) => `Tied for place ${p} with ${k} more ${k === 1 ? 'title' : 'titles'}`, rank: 'Rank',
   votesHead: (g, l) => g === l ? `Votes: ${T.publications(g)}` : `Votes: ${T.publications(g)}, ${T.lists(l)}`, copy: 'Copy link', copied: 'Link copied', copyPrompt: 'Copy this link',
   th: ['Publication', 'Placement', 'Season', 'Points'],
   pos: { hm: 'Honorable mention', un: (of) => `Unranked, ${of} titles`, rank: (r, of) => `#${r} of ${of}`, tie: (a, b, of) => `#${a}–${b} of ${of}` },
@@ -294,7 +294,7 @@ function row(r, { tied = false, mention = false, index = 0 } = {}) {
     h('span', { class: 'vote-cell', 'aria-hidden': 'true' }, h('span', { class: 'vote-count' }, pubs), h('span', { class: 'votes' }, sorted.map(mark)), voteGroups(sorted)),
     h('span', { class: 'score-num', 'aria-hidden': 'true' }, mention && r.score === 0 ? '—' : num(r.score)),
     h('span', { class: 'chevron', 'aria-hidden': 'true' }));
-  return h('article', { class: `entry${tied ? ' tied' : ''}`, id }, btn, detail);
+  return h('article', { class: `entry${tied ? ' tied' : ''}${mention ? ' mention' : ''}`, id }, btn, detail);
 }
 
 const colhead = () => h('div', { class: 'colhead', 'aria-hidden': 'true' }, h('span', {}, '№'), h('span', { class: 'head-title' }, T.colTitle),
@@ -366,7 +366,8 @@ function draw() {
     visible.forEach((r, i) => {
       const n = size.get(r.place);
       if (r.place !== last && n > 1) {
-        ledger.append(h('div', { class: 'tie-head' }, T.tie(r.place, n, num(r.score))));
+        const shown = visible.filter((x) => x.place === r.place).length;
+        ledger.append(h('div', { class: 'tie-head' }, shown === 1 ? T.tieOne(r.place, n - 1) : T.tie(r.place, n, num(r.score))));
       }
       ledger.append(row(r, { tied: n > 1, index: i }));
       last = r.place;
@@ -379,7 +380,7 @@ function draw() {
     h('div', { class: 'ledger' }, colhead(), ms.map((r, i) => row(r, { mention: true, index: i })))] : []));
 
   sources.hidden = false;
-  sources.replaceChildren(h('h2', {}, `${T.sourcesTitle} · ${data.sources.length}`),
+  sources.replaceChildren(h('div', { class: 'below-head' }, h('h2', {}, `${T.sourcesTitle} · ${data.sources.length}`), h('a', { href: `${pre}/sources/` }, T.allSources)),
     h('div', { class: 'source-list' }, data.sources.flatMap((s) => s.lists.map((l) => {
       const href = safeUrl(l.url);
       return h('div', { class: 'source-row' },
