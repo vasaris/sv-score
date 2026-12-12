@@ -2,7 +2,7 @@
 """Картинки превью, аватар и значок сайта. Запуск: python3 scripts/og.py <аватар.jpg>
 Нужны Pillow и шрифт Inter (статические начертания, путь ниже)."""
 import sys
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 FONTS = '/usr/share/fonts/opentype/inter/'
 OUT = 'web/site/'
@@ -27,30 +27,57 @@ def og(avatar, name, title, year, sub):
     im = Image.new('RGB', (W, H), BG)
     d = ImageDraw.Draw(im)
     x = 72 * S
-    av = circle(avatar, 84 * S)
-    im.paste(av, (x, 56 * S), av)
-    f = font('Bold', 34)
-    tx, ty = x + 104 * S, 56 * S + 42 * S
+    av = circle(avatar, 72 * S)
+    im.paste(av, (x, 48 * S), av)
+    f = font('Bold', 32)
+    tx, ty = x + 90 * S, 48 * S + 36 * S
     d.text((tx, ty), 'streamingverse', font=f, fill=PLUM, anchor='lm')
     d.text((tx + d.textlength('streamingverse', font=f), ty), '/score', font=f, fill=ACCENT, anchor='lm')
-    f = font('Bold', 104)
-    d.text((x, 372 * S), title + ' ', font=f, fill=INK, anchor='ls')
-    d.text((x + d.textlength(title + ' ', font=f), 372 * S), year, font=f, fill=ACCENT, anchor='ls')
-    f = font('Regular', 44)
+    f = font('Bold', 100)
+    d.text((x, 292 * S), title + ' ', font=f, fill=INK, anchor='ls')
+    d.text((x + d.textlength(title + ' ', font=f), 292 * S), year, font=f, fill=ACCENT, anchor='ls')
+    f = font('Regular', 42)
     assert d.textlength(sub, font=f) < W - 2 * x, f'подпись не влезает в строку: {sub}'
-    d.text((x, 446 * S), sub, font=f, fill=MUTED, anchor='ls')
-    # полоса отметок: шкала сайта, столбики разной высоты по общей нижней линии
-    base, w, gap, full = 566 * S, 28 * S, 10 * S, 44 * S
-    cx = x
-    for (col, k), n in zip(SCALE, (3, 6, 9, 5)):
-        for _ in range(n):
-            hgt = int(full * k)
-            d.rounded_rectangle((cx, base - hgt, cx + w, base), radius=5 * S, fill=col)
-            cx += w + gap
-    for _ in range(6):
-        hgt = int(full * 0.75)
-        d.rounded_rectangle((cx + 2 * S, base - hgt + 2 * S, cx + w - 2 * S, base - 2 * S), radius=4 * S, outline=ACCENT, width=4 * S)
-        cx += w + gap
+    d.text((x, 356 * S), sub, font=f, fill=MUTED, anchor='ls')
+
+    # Верх таблицы рейтинга, размытый: видно, что внутри список с местами и баллами, но без настоящих названий —
+    # картинка не устаревает, когда рейтинг меняется.
+    top, left, right, row = 404 * S, x, W - x, 92 * S
+    rows = Image.new('RGB', (W, H), '#FFFFFF')
+    r = ImageDraw.Draw(rows)
+    fnum, fscore = font('SemiBold', 34), font('SemiBold', 40)
+    posters = ['#542A4D', '#5542C7', '#897EC9']
+    widths = [(360, 190), (270, 240), (420, 150)]
+    marks = [(3, 6, 4, 2), (2, 5, 6, 3), (1, 4, 7, 4)]
+    scores = ['188,0', '101,0', '89,6']
+    for i in range(3):
+        y = top + i * row
+        if i:
+            r.line((left, y, right, y), fill='#DCDFE6', width=2 * S)
+        cy = y + row // 2
+        r.text((left + 40 * S, cy), str(i + 1), font=fnum, fill=INK, anchor='mm')
+        r.rounded_rectangle((left + 84 * S, cy - 34 * S, left + 130 * S, cy + 34 * S), radius=5 * S, fill=posters[i])
+        tw, mw = widths[i]
+        r.rounded_rectangle((left + 156 * S, cy - 22 * S, left + (156 + tw) * S, cy - 2 * S), radius=6 * S, fill=INK)
+        r.rounded_rectangle((left + 156 * S, cy + 12 * S, left + (156 + mw) * S, cy + 24 * S), radius=5 * S, fill='#A9AFBA')
+        mx = left + 540 * S
+        for (col, k), n in zip(SCALE, marks[i]):
+            for _ in range(n):
+                hgt = int(26 * S * k)
+                r.rounded_rectangle((mx, cy + 13 * S - hgt, mx + 16 * S, cy + 13 * S), radius=3 * S, fill=col)
+                mx += 21 * S
+        r.text((right - 36 * S, cy), scores[i], font=fscore, fill=INK, anchor='rm')
+    rows = rows.filter(ImageFilter.GaussianBlur(4.5 * S))
+    card = Image.new('L', (W, H), 0)
+    ImageDraw.Draw(card).rounded_rectangle((left, top, right, H + 60 * S), radius=18 * S, fill=255)
+    im.paste(rows, (0, 0), card)
+    d.rounded_rectangle((left, top, right, H + 60 * S), radius=18 * S, outline='#DCDFE6', width=2 * S)
+    # нижний край уходит в фон
+    fade = Image.new('L', (1, H), 0)
+    for yy in range(H):
+        t = (yy - (H - 120 * S)) / (120 * S)
+        fade.putpixel((0, yy), int(255 * max(0, min(1, t)) * 0.92))
+    im.paste(Image.new('RGB', (W, H), BG), (0, 0), fade.resize((W, H)))
     im.resize((1200, 630), Image.LANCZOS).save(OUT + name, optimize=False)
 
 def main():

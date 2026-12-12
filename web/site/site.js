@@ -13,6 +13,7 @@ const RU = {
   coverage: (l, g, early) => `${early ? 'Предварительный рейтинг' : 'Сводный рейтинг'} по ${l} ${form(l, 'списку', 'спискам', 'спискам')} ${g} ${form(g, 'издания', 'изданий', 'изданий')} и критиков.`,
   mostlyEnglish: 'Пока преобладают англоязычные источники.',
   statusWord: { forming: 'Выборка мала', preliminary: 'Предварительно', growing: 'Предварительно' }, inShort: (n) => `${n} в рейтинге`, updatedShort: (d) => `обновлено ${d}`,
+  splitTitle: (n) => `Очки списка поделены на ${n}: столько личных списков этого издания в зачёте`, byIndex: 'по указателю', byIndexTitle: 'Список внесён по указателю Year-End Lists, с оригиналом пока не сверен',
   about: 'О рейтинге', whoCounted: 'Чьи списки учтены', allSources: 'Все источники', toTop: 'К рейтингу ↑', pubsShort: (n) => `${n} изд.`,
   found: (a, b, n) => `В рейтинге — ${a} из ${b}${n ? ` · Без очков — ${n}` : ''}`,
   mShort: { 'mentions-v1': 'Взв. попадания' }, labelsShort: ['1-е', '2–3', '4–10', '11+', 'Без мест', 'Упом.'], inRanking: (n) => `${plural(n, 'тайтл', 'тайтла', 'тайтлов')} в рейтинге`, excluded: (n) => `вне зачёта: ${n}`, mentionedMore: (n) => `ещё ${n} ${form(n, 'упомянут', 'упомянуты', 'упомянуты')}`,
@@ -50,6 +51,7 @@ const EN = {
   coverage: (l, g, early) => `${early ? 'A preliminary ranking' : 'An aggregate ranking'} from ${l} ${l === 1 ? 'list' : 'lists'} by ${g} ${g === 1 ? 'publication or critic' : 'publications and critics'}.`,
   mostlyEnglish: 'English-language sources dominate so far.',
   statusWord: { forming: 'Early sample', preliminary: 'Preliminary', growing: 'Preliminary' }, inShort: (n) => `${n} ranked`, updatedShort: (d) => `updated ${d}`,
+  splitTitle: (n) => `List points divided by ${n}: that many individual lists from this publication are counted`, byIndex: 'via index', byIndexTitle: 'Entered from the Year-End Lists index, not yet checked against the original',
   about: 'About', whoCounted: 'Whose lists are counted', allSources: 'All sources', toTop: 'Back to ranking ↑', pubsShort: (n) => `${n} pubs`,
   found: (a, b, n) => `Ranked: ${a} of ${b}${n ? ` · No points: ${n}` : ''}`,
   mShort: { 'mentions-v1': 'Wtd mentions' }, labelsShort: ['1st', '2–3', '4–10', '11+', 'Unranked', 'Mention'], inRanking: (n) => `${n} ${n === 1 ? 'title' : 'titles'} ranked`, excluded: (n) => `out of scope: ${n}`, mentionedMore: (n) => `${n} more mentioned`,
@@ -248,7 +250,8 @@ function details(r) {
           return h('tr', {}, h('td', { class: 'c-mark' }, mark(v)),
             h('td', { class: 'c-src' }, href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, v.source) : v.source),
             h('td', {}, posText(v), v.author ? h('span', { class: 'muted' }, ` · ${v.author}`) : null),
-            series ? h('td', { class: 'c-season' }, v.season ?? '—') : null, h('td', { class: 'c-pts' }, v.points > 0 ? num(v.points) : '—'));
+            series ? h('td', { class: 'c-season' }, v.season ?? '—') : null,
+            h('td', { class: 'c-pts' }, v.points > 0 ? num(v.points) : '—', v.points > 0 && v.split > 1 ? h('span', { class: 'split', title: T.splitTitle(v.split) }, `${num(v.points * v.split)} ÷ ${v.split}`) : null));
         })))),
   ];
 }
@@ -350,6 +353,8 @@ function draw() {
   head(data);
   const scored = data.rows.filter((r) => r.score > 0);
   const hmOnly = data.rows.filter((r) => r.score === 0);
+  const inSlice = (w, sl) => sl === 'all' || (sl === 'foreign' && w.language && w.language !== 'en') || (sl === 'anime' && w.anime) || (sl === 'doc' && w.documentary);
+  for (const o of sliceSel.options) o.textContent = o.value === 'all' ? T.s.all : `${T.s[o.value]} · ${scored.filter((r) => inSlice(r.work, o.value)).length}`;
   const visible = scored.filter((r) => matches(r.work));
   const ms = hmOnly.filter((r) => matches(r.work));
   const filtering = state.slice !== 'all' || state.query !== '';
@@ -387,7 +392,7 @@ function draw() {
       return h('div', { class: 'source-row' },
         href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, s.name) : h('span', {}, s.name),
         h('span', {}, l.title, l.author ? ` · ${l.author}` : ''),
-        h('span', {}, l.supplement ? T.mentionsOnly(l.mentions) : [l.rank_type === 'unranked' ? T.unranked(l.size) : T.ranked(l.size), l.excluded ? ` · ${T.excluded(l.excluded)}` : '', l.counted ? '' : ` · ${T.notCounted}`]));
+        h('span', {}, l.supplement ? T.mentionsOnly(l.mentions) : [l.rank_type === 'unranked' ? T.unranked(l.size) : T.ranked(l.size), l.excluded ? ` · ${T.excluded(l.excluded)}` : '', l.counted ? '' : ` · ${T.notCounted}`, l.verification === 'index' ? h('span', { class: 'via-index', title: T.byIndexTitle }, ` · ${T.byIndex}`) : null]));
     }))));
 }
 

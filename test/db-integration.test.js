@@ -154,6 +154,18 @@ test('закрытая часть на настоящей базе: импорт
     assert.equal((await sql`select count(*)::int as n from list_revisions`)[0].n, 2);
     assert.equal((await sql`select count(*)::int as n from works`)[0].n, 6);
 
+    // пометка сверки видна в источниках; пустую группу можно удалить, группу со списком — нельзя
+    assert.equal((await call('POST', `/admin/api/lists/${listId}/verification`, { value: 'index' })).status, 200);
+    assert.equal((await call('POST', `/admin/api/lists/${listId}/verification`, { value: 'maybe' })).status, 400);
+    const withMark = await (await fetch(`${base}/api/rankings/2026/series`)).json();
+    assert.equal(withMark.sources[0].lists[0].verification, 'index');
+    assert.equal(withMark.rows[0].votes[0].split, 1);
+    const spare = await call('POST', '/admin/api/groups', { name: 'Заведена по ошибке', kind: 'outlet' });
+    assert.equal((await call('POST', `/admin/api/groups/${spare.body.group.id}/delete`, {})).status, 200);
+    assert.equal((await call('POST', `/admin/api/groups/${spare.body.group.id}/delete`, {})).status, 404);
+    const [{ group_id: usedGroup }] = await sql`select group_id from lists where id = ${listId}`;
+    assert.equal((await call('POST', `/admin/api/groups/${usedGroup}/delete`, {})).status, 409);
+
     // снятие с зачёта
     assert.equal((await call('POST', `/admin/api/lists/${listId}/withdraw`, {})).status, 200);
     assert.equal((await call('POST', `/admin/api/lists/${listId}/withdraw`, {})).status, 409);
@@ -191,9 +203,9 @@ test('закрытая часть на настоящей базе: импорт
     assert.equal((await (await fetch(`${base}/api/rankings/2026/series`)).json()).rows.length, 6);
     assert.deepEqual((await call('POST', '/admin/api/recount', {})).body, { ok: true, recounted: 1, recount_failed: 0 });
     const [{ n: snaps }] = await sql`select count(*)::int as n from ranking_snapshots`;
-    assert.equal(snaps, 27, 'девять пересчётов по три методики; старые снимки не удаляются');
+    assert.equal(snaps, 30, 'десять пересчётов по три методики; старые снимки не удаляются');
     assert.equal((await sql`select count(*)::int as n from ranking_current`)[0].n, 3);
-    assert.deepEqual((await sql`select action from audit_log order by id`).map((r) => r.action), ['draft_rejected', 'list_approved', 'list_approved', 'list_withdrawn', 'list_restored', 'list_withdrawn', 'list_approved', 'list_withdrawn', 'list_approved']);
+    assert.deepEqual((await sql`select action from audit_log order by id`).map((r) => r.action), ['draft_rejected', 'list_approved', 'list_approved', 'list_verification', 'group_deleted', 'list_withdrawn', 'list_restored', 'list_withdrawn', 'list_approved', 'list_withdrawn', 'list_approved']);
 
     // материал со снятым списком можно разобрать заново; пока список в зачёте — нельзя
     assert.equal((await call('POST', '/admin/api/drafts', { url: 'https://weekly.example/tv/best-tv-shows-2026/' })).body.duplicate, true);

@@ -29,7 +29,8 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
   const counted = new Set();
   const perGroup = new Map();
   for (const l of input) { if (!perGroup.has(l.groupId)) perGroup.set(l.groupId, []); perGroup.get(l.groupId).push(l); }
-  for (const gl of perGroup.values()) for (const l of countedLists(gl)) counted.add(l.id);
+  const countedPerGroup = new Map();
+  for (const [gid, gl] of perGroup) { const c = countedLists(gl); countedPerGroup.set(String(gid), c.length); for (const l of c) counted.add(l.id); }
 
   // Как тайтл называли сами издания, если это не совпадает с карточкой (старое название шоу, перевод):
   // по этим вариантам его находит поиск на сайте.
@@ -62,7 +63,7 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
       lists: perGroup.get(gid).map((l) => {
         const src = byList.get(l.id);
         return { id: Number(src.id), title: src.title, url: src.canonical_url, kind: src.kind, author: src.author ?? null,
-          counted: counted.has(l.id), supplement: isSupplement(l), mentions: src.entries.filter((e) => e.entry_type === 'hm').length, size: src.entries.filter((e) => e.entry_type !== 'hm').length, excluded: src.entries.filter((e) => e.entry_type === 'out').length, rank_type: src.rank_type,
+          counted: counted.has(l.id), supplement: isSupplement(l), mentions: src.entries.filter((e) => e.entry_type === 'hm').length, size: src.entries.filter((e) => e.entry_type !== 'hm').length, excluded: src.entries.filter((e) => e.entry_type === 'out').length, rank_type: src.rank_type, verification: src.verification ?? 'original',
           published: src.publication_date ?? null };
       }),
     };
@@ -99,6 +100,8 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
             of: src.entries.filter((x) => x.entry_type !== 'hm').length,
             season: e?.season_number ?? null,
             points: Math.round(v.points * 10000) / 10000,
+            // Сколько списков издания усреднено в один голос: очки списка уже поделены на это число.
+            split: countedPerGroup.get(String(src.group_id)) ?? 1,
           };
         }).sort((a, b) => b.points - a.points || a.source.localeCompare(b.source)),
       })),
@@ -114,7 +117,7 @@ export async function recount(sql, { year, category }) {
     // Два одновременных пересчёта одного рейтинга выстраиваются в очередь.
     await tx`select pg_advisory_xact_lock(${7_260_413}, ${year * 10 + (category === 'film' ? 1 : category === 'series' ? 2 : 3)})`;
     const lists = await tx`
-      select l.id, l.group_id, l.kind, l.title, l.canonical_url, l.publication_date, a.name as author, r.rank_type
+      select l.id, l.group_id, l.kind, l.title, l.canonical_url, l.publication_date, l.verification, a.name as author, r.rank_type
         from lists l join voting_groups g on g.id = l.group_id join list_revisions r on r.id = l.current_revision
         left join authors a on a.id = l.author_id
        where l.status = 'approved' and l.ranking_year = ${year} and l.category = ${category}

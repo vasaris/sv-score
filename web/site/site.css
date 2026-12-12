@@ -132,6 +132,8 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
 .ballot-table .c-pts { width: 60px; padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .ballot-table a { color: var(--ink); font-weight: 600; }
 .ballot-table .muted { font-size: 12px; }
+.ballot-table .split { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.via-index { color: var(--m2); }
 .detail-alt { padding-top: 8px; font-size: 12px; color: var(--muted); }
 
 /* нижние блоки */
@@ -248,10 +250,11 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
 .tmdb-logo { display: block; height: 30px; width: auto; margin-top: 10px; }
 @media (max-width: 700px) {
   .top-links a:not(.lang) { display: none; }
-  .top-links:has(a[aria-current]) { grid-column: 2; grid-row: 2; gap: 10px; font-size: 12.5px; }
-  .top-inner:has(.top-links a[aria-current]) .sections { grid-column: 1; gap: 12px; font-size: 13px; }
+  .top-links:has(a[aria-current]) { grid-column: 2; grid-row: 2; gap: 9px; font-size: 12.5px; }
+  .top-inner:has(.top-links a[aria-current]) .sections { grid-column: 1; gap: 10px; font-size: 13px; }
+  .top-inner:has(.top-links a[aria-current]) { column-gap: 6px; }
   .top-links:has(a[aria-current]) a:not([href^="https://t.me"]) { display: inline-flex; align-items: center; min-height: 44px; }
-  .top-links:has(a[aria-current]) a.lang { min-width: 28px; margin-right: -6px; }
+  .top-links:has(a[aria-current]) a.lang { min-width: 24px; margin-right: 0; }
   .prose table.points.full { display: none; }
   .points-split { display: block; }
   .points-split table + table { margin-top: 8px; }

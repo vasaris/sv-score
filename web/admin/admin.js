@@ -278,7 +278,7 @@ async function renderDraft(id, note) {
         h('button', { type: 'button', onclick: async () => {
           res.replaceChildren(h('span', { class: 'small muted' }, 'Ищу…'));
           try {
-            const { results } = await api('GET', `/tmdb/search?type=${model.category === 'series' ? 'tv' : 'movie'}&q=${encodeURIComponent(q.value)}`);
+            const { results } = await api('GET', `/tmdb/search?type=${model.category === 'series' ? 'tv' : 'movie'}&y=${model.ranking_year}&q=${encodeURIComponent(q.value)}`);
             res.replaceChildren(...(results.length ? results.map((w) => h('button', { type: 'button', class: 'link', onclick: () => {
               e.options.set(workKey(w), w); e.chosen = workKey(w); e.touched = true; searchBox.hidden = true; fill();
             } }, workLabel(w))) : [h('span', { class: 'small muted' }, 'Ничего не найдено. Можно вставить номер карточки TMDB или ссылку на неё.')]));
@@ -421,7 +421,11 @@ async function renderLists(note) {
     return h('tr', {},
       h('td', {}, extLink(l.canonical_url, l.title), h('div', { class: 'small muted' }, `${l.group_name}${l.author ? ` · ${l.author}` : ''}`)),
       h('td', {}, l.category === 'series' ? 'сериалы' : 'фильмы'), h('td', {}, l.ranking_year), h('td', { class: 'h' }, l.kind === 'editorial' ? 'редакции' : 'личный'),
-      h('td', { class: 'h' }, l.entries), h('td', {}, STATUS_LABELS[l.status] ?? l.status), h('td', {}, btn));
+      h('td', { class: 'h' }, l.entries), h('td', {}, STATUS_LABELS[l.status] ?? l.status),
+      h('td', {}, (() => { const s = h('select', { 'aria-label': 'С чем сверен', onchange: async () => {
+        try { await api('POST', `/lists/${l.id}/verification`, { value: s.value }); } catch (err) { shell(msg('bad', err.message)); }
+      } }, h('option', { value: 'original', selected: l.verification !== 'index' }, 'с оригиналом'), h('option', { value: 'index', selected: l.verification === 'index' }, 'по указателю')); return s; })()),
+      h('td', {}, btn));
   });
   const active = lists.filter((l) => l.status === 'approved').length;
   const recountBtn = h('button', { onclick: async () => {
@@ -432,7 +436,7 @@ async function renderLists(note) {
   shell(note ? msg('ok', note) : null,
     h('div', { class: 'row' }, h('h2', {}, `В зачёте: ${active} из ${lists.length}`), recountBtn),
     lists.length === 0 ? h('p', { class: 'muted' }, 'Пока ни одного списка.')
-      : h('div', { class: 'card' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Список'), h('th', {}, 'Категория'), h('th', {}, 'Год'), h('th', { class: 'h' }, 'Чей'), h('th', { class: 'h' }, 'Позиций'), h('th', {}, 'Статус'), h('th', {}, ''))), h('tbody', {}, rows))));
+      : h('div', { class: 'card' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Список'), h('th', {}, 'Категория'), h('th', {}, 'Год'), h('th', { class: 'h' }, 'Чей'), h('th', { class: 'h' }, 'Позиций'), h('th', {}, 'Статус'), h('th', {}, 'Сверка'), h('th', {}, ''))), h('tbody', {}, rows))));
 }
 
 // ---------- старт ----------

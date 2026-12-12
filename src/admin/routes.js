@@ -201,6 +201,12 @@ export function createAdminApi(deps) {
       if (route === 'GET /lists') { json(send, res, 200, { ok: true, lists: await store.listLists() }); return true; }
       if ((m = /^POST \/lists\/(\d{1,12})\/withdraw$/.exec(route))) { const k = await store.withdrawList(m[1]); json(send, res, 200, { ok: true, ...(await recountAll([k])) }); return true; }
 
+      if ((m = /^POST \/lists\/(\d{1,12})\/verification$/.exec(route))) {
+        const k = await store.setVerification(m[1], (await readJson(req)).value);
+        json(send, res, 200, { ok: true, ...(k.status === 'approved' ? await recountAll([{ year: k.year, category: k.category }]) : {}) });
+        return true;
+      }
+      if ((m = /^POST \/groups\/(\d{1,12})\/delete$/.exec(route))) { json(send, res, 200, { ok: true, ...(await store.deleteGroup(m[1])) }); return true; }
       if ((m = /^POST \/lists\/(\d{1,12})\/restore$/.exec(route))) { const k = await store.restoreList(m[1]); json(send, res, 200, { ok: true, ...(await recountAll([k])) }); return true; }
       if (route === 'POST /recount') { json(send, res, 200, { ok: true, ...(await recountAll(await (deps.rankingKeysImpl ?? rankingKeys)(sql))) }); return true; }
 
@@ -222,7 +228,11 @@ export function createAdminApi(deps) {
           json(send, res, 200, { ok: true, results: [...one, ...rest] });
           return true;
         }
-        json(send, res, 200, { ok: true, results: await tmdb.search(type, q, /[Ѐ-ӿ]/.test(q) ? 'ru-RU' : 'en-US') });
+        // Год рейтинга, если передан: карточки этого и прошлого года поднимаются наверх (однофамильцы прошлых лет — вниз).
+        const y = Number(u.searchParams.get('y'));
+        const found = await tmdb.search(type, q, /[Ѐ-ӿ]/.test(q) ? 'ru-RU' : 'en-US');
+        const near = (r) => (Number.isInteger(y) && y > 1900 && r.year !== null && r.year !== undefined && r.year <= y && r.year >= y - 1 ? 0 : 1);
+        json(send, res, 200, { ok: true, results: found.map((r, i) => [r, i]).sort((a, b) => near(a[0]) - near(b[0]) || a[1] - b[1]).map((x) => x[0]) });
         return true;
       }
 

@@ -77,8 +77,31 @@ export function createStore(sql) {
 
   async function listGroups() {
     return sql`select id, slug, name, kind, market, language, in_main,
-                      (select count(*)::int from lists l where l.group_id = g.id and l.status = 'approved') as approved_lists
+                      (select count(*)::int from lists l where l.group_id = g.id and l.status = 'approved') as approved_lists,
+                      (select count(*)::int from lists l where l.group_id = g.id) as all_lists
                  from voting_groups g order by lower(name)`;
+  }
+
+  /** Удалить группу, за которой нет ни одного списка (даже снятого): заведена по ошибке. */
+  async function deleteGroup(id) {
+    return sql.begin(async (tx) => {
+      const [g] = await tx`select id, name from voting_groups where id = ${id} for update`;
+      if (!g) throw new AdminError(404, 'not_found', 'группа не найдена');
+      const [{ n }] = await tx`select count(*)::int as n from lists where group_id = ${id}`;
+      if (n > 0) throw new AdminError(409, 'group_in_use', `у группы есть списки (${n}), включая снятые: удалить нельзя`);
+      await tx`delete from voting_groups where id = ${id}`;
+      await tx`insert into audit_log (action, details) values ('group_deleted', ${tx.json({ group_id: Number(id), name: g.name })})`;
+      return { name: g.name };
+    });
+  }
+
+  /** Отметка, с чем сверен список: original — с публикацией, index — только с указателем. */
+  async function setVerification(id, value) {
+    if (!['original', 'index'].includes(value)) throw bad('verification', 'сверка: original или index');
+    const rows = await sql`update lists set verification = ${value} where id = ${id} returning ranking_year as year, category, status`;
+    if (rows.length === 0) throw new AdminError(404, 'not_found', 'список не найден');
+    await sql`insert into audit_log (action, list_id, details) values ('list_verification', ${id}, ${sql.json({ value })})`;
+    return rows[0];
   }
 
   async function createGroup({ name, kind, market = null, language = null }) {
@@ -269,7 +292,7 @@ export function createStore(sql) {
 
   async function listLists() {
     return sql`
-      select l.id, l.title, l.category, l.ranking_year, l.kind, l.list_scope, l.status, l.canonical_url, l.approved_at,
+      select l.id, l.title, l.category, l.ranking_year, l.kind, l.list_scope, l.status, l.canonical_url, l.approved_at, l.verification,
              g.name as group_name, a.name as author,
              (select count(*)::int from list_entries e where e.revision_id = l.current_revision and e.entry_type = 'main') as entries
         from lists l join voting_groups g on g.id = l.group_id left join authors a on a.id = l.author_id
@@ -308,5 +331,5 @@ export function createStore(sql) {
     return w ?? null;
   }
 
-  return { groupFor, numberingFor, listDrafts, getDraft, rejectDraft, listGroups, createGroup, approveDraft, listLists, withdrawList, restoreList, aliasLookup };
+  return { groupFor, numberingFor, listDrafts, getDraft, rejectDraft, listGroups, createGroup, deleteGroup, setVerification, approveDraft, listLists, withdrawList, restoreList, aliasLookup };
 }
