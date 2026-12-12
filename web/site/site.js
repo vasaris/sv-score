@@ -41,7 +41,7 @@ const RU = {
   sourcesTitle: 'Чьи списки учтены', mentionsOnly: (n) => `упоминания: ${n}`, ranked: (n) => `${n} с местами`, unranked: (n) => `${n} без мест`, notCounted: 'в зачёт идёт редакционный список',
   methodHeading: 'Как устроен рейтинг', correctionsLink: 'Сообщить об ошибке',
   methodText: 'Score суммирует очки за места в списках: первое даёт 10, десятое 1, места с 11-го по 25-е по 0,5. Список без мест делит те же очки поровну. У издания один голос, сколько бы списков оно ни выпустило. Почётные упоминания очков не добавляют; тайтлы только с упоминаниями вынесены отдельно. При равном результате место общее.',
-  footerText: 'Некоммерческий проект @vasaris.', creditLead: 'Списки помогает находить указатель ',
+  footerLead: 'Некоммерческий проект канала ', footerAuthor: '. Автор: ', creditLead: 'Списки помогает находить указатель ',
   status: {
     error: ['Не удалось загрузить рейтинг', 'Повторите попытку.', 'Повторить'],
     film: ['Списков фильмов пока нет', 'Рейтинг появится, когда будет добавлен первый список.', 'К сериалам'],
@@ -82,7 +82,7 @@ const EN = {
   sourcesTitle: 'Included publications', mentionsOnly: (n) => `mentions: ${n}`, ranked: (n) => `${n} ranked`, unranked: (n) => `${n} unranked`, notCounted: "the outlet's editorial list is the one counted",
   methodHeading: 'How the ranking works', correctionsLink: 'Report an error',
   methodText: 'Score sums points for list placements: first earns 10, tenth earns 1, places 11 to 25 earn 0.5 each. An unranked list splits the same points evenly. A publication has one vote, however many lists it publishes. Honorable mentions add no points; mention-only titles are listed separately. Equal results share a rank.',
-  footerText: 'A non-commercial project by @vasaris.', creditLead: 'Lists are found with the help of ',
+  footerLead: 'A non-commercial project of the Telegram channel ', footerAuthor: '. Author: ', creditLead: 'Lists are found with the help of ',
   status: {
     error: ['Could not load ranking', 'Please try again.', 'Retry'],
     film: ['No film lists yet', 'The ranking will appear after the first list is added.', 'View TV shows'],
@@ -242,8 +242,8 @@ function frame() {
       h('footer', { class: 'footer' },
         h('div', {}, h('h2', {}, T.methodHeading), h('p', {}, T.methodText),
           h('p', { class: 'footer-links' }, h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage), h('a', { href: `${pre}/methodology/#corrections` }, T.correctionsLink), h('a', { href: `${pre}/more/` }, T.moreTitle))),
-        h('div', {}, h('a', { class: 'brand', href: 'https://t.me/vasaris', rel: 'noopener' }, h('span', {}, h('span', { class: 'brand-name' }, 'streamingverse'), h('span', { class: 'brand-score' }, '/score'))),
-          h('p', {}, T.footerText), h('p', {}, T.creditLead, h('a', { href: 'https://www.yearendlists.com/', target: '_blank', rel: 'noopener noreferrer' }, 'Year-End Lists'), '.'), h('p', { lang: 'en' }, 'This product uses the TMDB API but is not endorsed or certified by TMDB.'),
+        h('div', {}, h('a', { class: 'brand', href: 'https://t.me/streamingverse', rel: 'noopener' }, h('span', {}, h('span', { class: 'brand-name' }, 'streamingverse'), h('span', { class: 'brand-score' }, '/score'))),
+          h('p', {}, T.footerLead, h('a', { href: 'https://t.me/streamingverse', rel: 'noopener' }, '@streamingverse'), T.footerAuthor, h('a', { href: 'https://t.me/vasaris', rel: 'noopener' }, '@vasaris'), '.'), h('p', {}, T.creditLead, h('a', { href: 'https://www.yearendlists.com/', target: '_blank', rel: 'noopener noreferrer' }, 'Year-End Lists'), '.'), h('p', { lang: 'en' }, 'This product uses the TMDB API but is not endorsed or certified by TMDB.'),
           h('a', { href: 'https://www.themoviedb.org/', target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'TMDB' }, h('img', { class: 'tmdb-logo', src: '/tmdb.svg', alt: 'TMDB', width: 42, height: 30, onerror: (e) => e.target.replaceWith('themoviedb.org') }))))),
     toastEl);
 }
