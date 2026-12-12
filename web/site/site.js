@@ -15,6 +15,7 @@ const RU = {
   statusWord: { forming: 'Выборка мала', preliminary: 'Предварительно', growing: 'Предварительно' }, inShort: (n) => `${n} в рейтинге`, updatedShort: (d) => `обновлено ${d}`,
   splitTitle: (n) => `Очки списка поделены на ${n}: столько личных списков этого издания в зачёте`, byIndex: 'по указателю', byIndexTitle: 'Список внесён по указателю Year-End Lists, с оригиналом пока не сверен',
   ofTotal: (n) => ` из ${n}`, legendLead: 'Сколько изданий назвали тайтл и как высоко поставили:',
+  track: 'Отслеживать в epishelf', trackTitle: 'Открыть карточку в трекере epishelf (Telegram) и добавить к себе',
   about: 'О рейтинге', whoCounted: 'Чьи списки учтены', allSources: 'Все источники', toTop: 'К рейтингу ↑', pubsShort: (n) => `${n} изд.`, mentionsShort: (n) => `упом.: ${n}`, plusMentions: (n) => `+ упом.: ${n}`,
   found: (a, b, n) => `В рейтинге — ${a} из ${b}${n ? ` · Без очков — ${n}` : ''}`,
   mShort: { 'mentions-v1': 'Взв. попадания' }, labelsShort: ['1-е', '2–3', '4–10', '11+', 'Без мест', 'Упом.'], inRanking: (n) => `${plural(n, 'тайтл', 'тайтла', 'тайтлов')} в рейтинге`, excluded: (n) => `вне зачёта: ${n}`, mentionedMore: (n) => `ещё ${n} ${form(n, 'упомянут', 'упомянуты', 'упомянуты')}`,
@@ -54,6 +55,7 @@ const EN = {
   statusWord: { forming: 'Early sample', preliminary: 'Preliminary', growing: 'Preliminary' }, inShort: (n) => `${n} ranked`, updatedShort: (d) => `updated ${d}`,
   splitTitle: (n) => `List points divided by ${n}: that many individual lists from this publication are counted`, byIndex: 'via index', byIndexTitle: 'Entered from the Year-End Lists index, not yet checked against the original',
   ofTotal: (n) => ` of ${n}`, legendLead: 'How many publications named the title, and how high:',
+  track: 'Track in epishelf', trackTitle: 'Open the title in the epishelf tracker (Telegram) and add it to your list',
   about: 'About', whoCounted: 'Whose lists are counted', allSources: 'All sources', toTop: 'Back to ranking ↑', pubsShort: (n) => `${n} pubs`, mentionsShort: (n) => `mentions: ${n}`, plusMentions: (n) => `+ mentions: ${n}`,
   found: (a, b, n) => `Ranked: ${a} of ${b}${n ? ` · No points: ${n}` : ''}`,
   mShort: { 'mentions-v1': 'Wtd mentions' }, labelsShort: ['1st', '2–3', '4–10', '11+', 'Unranked', 'Mention'], inRanking: (n) => `${n} ${n === 1 ? 'title' : 'titles'} ranked`, excluded: (n) => `out of scope: ${n}`, mentionedMore: (n) => `${n} more mentioned`,
@@ -250,7 +252,10 @@ function details(r) {
   return [
     alt ? h('p', { class: 'detail-alt narrow-only' }, alt) : null,
     h('div', { class: 'detail-top' }, h('h3', {}, (() => { const main = r.votes.filter((v) => v.type !== 'hm'); const g = new Set(main.map((v) => v.group)); return T.votesHead(g.size, main.length, new Set(r.votes.filter((v) => v.type === 'hm' && !g.has(v.group)).map((v) => v.group)).size); })()),
-      h('button', { type: 'button', class: 'copy', onclick: () => share(id) }, T.copy)),
+      h('span', { class: 'detail-actions' },
+        // Карточка того же тайтла в трекере epishelf (мини-приложение Telegram): оттуда его добавляют к себе.
+        w.tmdb ? h('a', { class: 'copy track', href: `https://t.me/epishelf_bot?startapp=${w.tmdb.type === 'movie' ? 'm' : 'show'}_${w.tmdb.id}`, target: '_blank', rel: 'noopener', title: T.trackTitle }, T.track) : null,
+        h('button', { type: 'button', class: 'copy', onclick: () => share(id) }, T.copy))),
     h('div', { class: 'detail-scroll', tabindex: r.votes.length > 10 ? '0' : null },
       h('table', { class: 'ballot-table' },
         h('thead', {}, h('tr', {}, h('th', { class: 'c-mark' }), h('th', { class: 'c-src' }, T.th[0]), h('th', {}, T.th[1]), series ? h('th', { class: 'c-season' }, T.th[2]) : null, h('th', { class: 'c-pts' }, T.th[3]))),

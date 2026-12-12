@@ -132,6 +132,9 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
 .detail-top h3 { font-size: 12px; font-weight: 600; color: var(--muted); }
 .copy { font-size: 12px; font-weight: 600; color: var(--accent); height: 34px; }
 .detail-top { min-height: 34px; height: auto; }
+.detail-actions { display: inline-flex; align-items: center; gap: 4px 18px; flex-wrap: wrap; justify-content: flex-end; }
+.copy.track { display: inline-flex; align-items: center; text-decoration: none; }
+.copy.track::before { content: '+'; margin-right: 4px; font-weight: 700; }
 .detail-scroll { max-height: 380px; overflow: auto; }
 .ballot-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; }
 .ballot-table th { position: sticky; top: 0; z-index: 1; background: #FAF9FF; text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); padding: 5px 6px; border-bottom: 1px solid var(--line); }
@@ -219,6 +222,8 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
   .ballot-table .c-season { width: 54px; }
   .ballot-table .c-pts { width: 44px; }
   .copy { height: 44px; }
+  .detail-top { flex-direction: column; align-items: stretch; gap: 0; padding-top: 10px; }
+  .detail-actions { justify-content: space-between; flex-wrap: nowrap; }
   .outline { height: 44px; }
   .source-row { grid-template-columns: 1fr auto; gap: 2px 12px; }
   .source-row span:nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
