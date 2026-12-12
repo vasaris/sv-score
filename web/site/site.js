@@ -21,7 +21,7 @@ const RU = {
   colTitle: 'Тайтл', colVotes: 'Издания', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Списки', 'dftv-2026': 'Очки' },
   unit: { 'streamingverse-v1.0': 'очки', 'mentions-v1': 'списков', 'dftv-2026': 'очки' },
   tie: (p, n, s) => `${p}-е место делят ${plural(n, 'тайтл', 'тайтла', 'тайтлов')}: у каждого ${s}`, rank: 'Место',
-  votesHead: (n) => `Голоса изданий · ${n}`, copy: 'Скопировать ссылку', copied: 'Ссылка скопирована', copyPrompt: 'Скопируйте ссылку',
+  votesHead: (g, l) => g === l ? `Голоса: ${T.publications(g)}` : `Голоса: ${T.publications(g)}, ${T.lists(l)}`, copy: 'Скопировать ссылку', copied: 'Ссылка скопирована', copyPrompt: 'Скопируйте ссылку',
   th: ['Издание', 'Позиция', 'Сезон', 'Очки'],
   pos: { hm: 'Упоминание', un: (of) => `Без мест, ${of} поз.`, rank: (r, of) => `${r}-е из ${of}`, tie: (a, b, of) => `${a}–${b}-е из ${of}` },
   mentionsTitle: 'Без очков', mentionsSub: 'Места ниже 25-го и почётные упоминания. В основной рейтинг не входят.',
@@ -51,7 +51,7 @@ const EN = {
   colTitle: 'Title', colVotes: 'Publications', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Lists', 'dftv-2026': 'Points' },
   unit: { 'streamingverse-v1.0': 'pts', 'mentions-v1': 'lists', 'dftv-2026': 'pts' },
   tie: (p, n, s) => `${n} titles share rank ${p} with ${s} each`, rank: 'Rank',
-  votesHead: (n) => `Publication votes · ${n}`, copy: 'Copy link', copied: 'Link copied', copyPrompt: 'Copy this link',
+  votesHead: (g, l) => g === l ? `Votes: ${T.publications(g)}` : `Votes: ${T.publications(g)}, ${T.lists(l)}`, copy: 'Copy link', copied: 'Link copied', copyPrompt: 'Copy this link',
   th: ['Publication', 'Placement', 'Season', 'Points'],
   pos: { hm: 'Honorable mention', un: (of) => `Unranked, ${of} titles`, rank: (r, of) => `#${r} of ${of}`, tie: (a, b, of) => `#${a}–${b} of ${of}` },
   mentionsTitle: 'No points', mentionsSub: 'Placements below 25th and honorable mentions. Not part of the main ranking.',
@@ -208,7 +208,7 @@ const idOf = (r) => `t${r.work.id}`;
 function details(r) {
   const id = idOf(r);
   return [
-    h('div', { class: 'detail-top' }, h('h3', {}, T.votesHead(r.votes.length)),
+    h('div', { class: 'detail-top' }, h('h3', {}, T.votesHead(new Set(r.votes.map((v) => v.group)).size, r.votes.length)),
       h('button', { type: 'button', class: 'copy', onclick: () => share(id) }, T.copy)),
     h('div', { class: 'detail-scroll', tabindex: r.votes.length > 10 ? '0' : null },
       h('table', { class: 'ballot-table' },

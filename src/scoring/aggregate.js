@@ -125,7 +125,8 @@ export function aggregate(lists, opts = {}) {
     for (const id of seenHm) if (!seenMain.has(id)) work(id).hmGroups += 1;
   }
 
-  const groupsTotal = byGroup.size;
+  // Издание, от которого есть только приложение с упоминаниями, голосом не считается.
+  const groupsTotal = [...byGroup.values()].filter((gl) => countedLists(gl).length > 0).length;
   const rows = [...works.values()].map((w) => ({
     workId: w.workId,
     score: w.score,

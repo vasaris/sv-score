@@ -166,3 +166,10 @@ test('блок из одних упоминаний — приложение: о
   assert.deepEqual(countedLists([...base, extra]).map((l) => l.id), ['c1', 'c2']);
   assert.equal(row(aggregate([...base, extra], { method: 'dftv-2026' }), 'D').score, 0.5);
 });
+
+test('издание с одним лишь блоком упоминаний не увеличивает число голосов', () => {
+  const full = { id: 'a', groupId: 'g1', kind: 'editorial', entries: [{ workId: 'A', type: 'main', rankFrom: 1, rankTo: 1 }] };
+  const only = { id: 'b', groupId: 'g2', kind: 'personal', entries: [{ workId: 'B', type: 'hm' }] };
+  const agg = aggregate([full, only]);
+  assert.deepEqual([agg.groups, agg.lists, agg.rows.find((r) => r.workId === 'B').hmGroups, agg.rows.find((r) => r.workId === 'A').mentionShare], [1, 1, 1, 1]);
+});
