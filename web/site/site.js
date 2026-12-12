@@ -15,7 +15,7 @@ const RU = {
   statusWord: { forming: 'Выборка мала', preliminary: 'Предварительно', growing: 'Предварительно' }, inShort: (n) => `${n} в рейтинге`, updatedShort: (d) => `обновлено ${d}`,
   splitTitle: (n) => `Очки списка поделены на ${n}: столько личных списков этого издания в зачёте`, byIndex: 'по указателю', byIndexTitle: 'Список внесён по указателю Year-End Lists, с оригиналом пока не сверен',
   ofTotal: (n) => ` из ${n}`, legendLead: 'Сколько изданий назвали тайтл и как высоко поставили:',
-  about: 'О рейтинге', whoCounted: 'Чьи списки учтены', allSources: 'Все источники', toTop: 'К рейтингу ↑', pubsShort: (n) => `${n} изд.`,
+  about: 'О рейтинге', whoCounted: 'Чьи списки учтены', allSources: 'Все источники', toTop: 'К рейтингу ↑', pubsShort: (n) => `${n} изд.`, mentionsShort: (n) => `упом.: ${n}`, plusMentions: (n) => `+ упом.: ${n}`,
   found: (a, b, n) => `В рейтинге — ${a} из ${b}${n ? ` · Без очков — ${n}` : ''}`,
   mShort: { 'mentions-v1': 'Взв. попадания' }, labelsShort: ['1-е', '2–3', '4–10', '11+', 'Без мест', 'Упом.'], inRanking: (n) => `${plural(n, 'тайтл', 'тайтла', 'тайтлов')} в рейтинге`, excluded: (n) => `вне зачёта: ${n}`, mentionedMore: (n) => `ещё ${n} ${form(n, 'упомянут', 'упомянуты', 'упомянуты')}`,
   updated: (d) => `Обновлено ${d}.`, methodology: 'Методика', sourcesPage: 'Источники', season: (n) => `${n}-й сезон`, since: (y) => `с ${y}`,
@@ -30,7 +30,7 @@ const RU = {
   colTitle: 'Тайтл', colVotes: 'Издания', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Попадания', 'dftv-2026': 'Очки' },
   unit: { 'streamingverse-v1.0': 'очки', 'mentions-v1': 'попадания', 'dftv-2026': 'очки' },
   tie: (p, n, s) => `${p}-е место делят ${plural(n, 'тайтл', 'тайтла', 'тайтлов')}: у каждого ${s}`, tieOne: (p, k) => `Делит ${p}-е место ещё с ${k} ${form(k, 'тайтлом', 'тайтлами', 'тайтлами')}`, rank: 'Место',
-  votesHead: (g, l) => g === l ? `Голоса: ${T.publications(g)}` : `Голоса: ${T.publications(g)}, ${T.lists(l)}`, copy: 'Скопировать ссылку', copied: 'Ссылка скопирована', copyPrompt: 'Скопируйте ссылку',
+  votesHead: (g, l, m) => g === 0 ? `Только упоминания: ${T.publications(m)}` : `${g === l ? `В списках: ${T.publications(g)}` : `В списках: ${T.publications(g)}, ${T.lists(l)}`}${m ? ` · только упоминание: ${m}` : ''}`, copy: 'Скопировать ссылку', copied: 'Ссылка скопирована', copyPrompt: 'Скопируйте ссылку',
   th: ['Издание', 'Позиция', 'Сезон', 'Очки'],
   pos: { hm: 'Упоминание', un: (of) => `Без мест, ${of} поз.`, rank: (r, of) => `${r}-е из ${of}`, tie: (a, b, of) => `${a}–${b}-е из ${of}` },
   mentionsTitle: 'Без очков', mentionsSub: 'Издания поставили эти тайтлы ниже 25-го места в своих списках или дали им почётное упоминание. Очков это не приносит, поэтому места в рейтинге у них нет.',
@@ -54,7 +54,7 @@ const EN = {
   statusWord: { forming: 'Early sample', preliminary: 'Preliminary', growing: 'Preliminary' }, inShort: (n) => `${n} ranked`, updatedShort: (d) => `updated ${d}`,
   splitTitle: (n) => `List points divided by ${n}: that many individual lists from this publication are counted`, byIndex: 'via index', byIndexTitle: 'Entered from the Year-End Lists index, not yet checked against the original',
   ofTotal: (n) => ` of ${n}`, legendLead: 'How many publications named the title, and how high:',
-  about: 'About', whoCounted: 'Whose lists are counted', allSources: 'All sources', toTop: 'Back to ranking ↑', pubsShort: (n) => `${n} pubs`,
+  about: 'About', whoCounted: 'Whose lists are counted', allSources: 'All sources', toTop: 'Back to ranking ↑', pubsShort: (n) => `${n} pubs`, mentionsShort: (n) => `mentions: ${n}`, plusMentions: (n) => `+ mentions: ${n}`,
   found: (a, b, n) => `Ranked: ${a} of ${b}${n ? ` · No points: ${n}` : ''}`,
   mShort: { 'mentions-v1': 'Wtd mentions' }, labelsShort: ['1st', '2–3', '4–10', '11+', 'Unranked', 'Mention'], inRanking: (n) => `${n} ${n === 1 ? 'title' : 'titles'} ranked`, excluded: (n) => `out of scope: ${n}`, mentionedMore: (n) => `${n} more mentioned`,
   updated: (d) => `Updated ${d}.`, methodology: 'Methodology', sourcesPage: 'Sources', season: (n) => `Season ${n}`, since: (y) => `since ${y}`,
@@ -69,7 +69,7 @@ const EN = {
   colTitle: 'Title', colVotes: 'Publications', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Mentions', 'dftv-2026': 'Points' },
   unit: { 'streamingverse-v1.0': 'pts', 'mentions-v1': 'mentions', 'dftv-2026': 'pts' },
   tie: (p, n, s) => `${n} titles share rank ${p} with ${s} each`, tieOne: (p, k) => `Tied for place ${p} with ${k} more ${k === 1 ? 'title' : 'titles'}`, rank: 'Rank',
-  votesHead: (g, l) => g === l ? `Votes: ${T.publications(g)}` : `Votes: ${T.publications(g)}, ${T.lists(l)}`, copy: 'Copy link', copied: 'Link copied', copyPrompt: 'Copy this link',
+  votesHead: (g, l, m) => g === 0 ? `Mentions only: ${T.publications(m)}` : `${g === l ? `On lists: ${T.publications(g)}` : `On lists: ${T.publications(g)}, ${T.lists(l)}`}${m ? ` · mention only: ${m}` : ''}`, copy: 'Copy link', copied: 'Link copied', copyPrompt: 'Copy this link',
   th: ['Publication', 'Placement', 'Season', 'Points'],
   pos: { hm: 'Honorable mention', un: (of) => `Unranked, ${of} titles`, rank: (r, of) => `#${r} of ${of}`, tie: (a, b, of) => `#${a}–${b} of ${of}` },
   mentionsTitle: 'No points', mentionsSub: 'Publications placed these titles below 25th on their own lists or gave them an honorable mention. That earns no points, so they have no place in the ranking.',
@@ -249,7 +249,7 @@ function details(r) {
   const alt = [w.title_original && w.title_original !== w.title ? w.title_original : null, lang === 'ru' && w.title_ru && w.title_ru !== w.title && w.title_ru !== w.title_original ? w.title_ru : null].filter(Boolean).join(' · ');
   return [
     alt ? h('p', { class: 'detail-alt narrow-only' }, alt) : null,
-    h('div', { class: 'detail-top' }, h('h3', {}, T.votesHead(new Set(r.votes.map((v) => v.group)).size, r.votes.length)),
+    h('div', { class: 'detail-top' }, h('h3', {}, (() => { const main = r.votes.filter((v) => v.type !== 'hm'); const g = new Set(main.map((v) => v.group)); return T.votesHead(g.size, main.length, new Set(r.votes.filter((v) => v.type === 'hm' && !g.has(v.group)).map((v) => v.group)).size); })()),
       h('button', { type: 'button', class: 'copy', onclick: () => share(id) }, T.copy)),
     h('div', { class: 'detail-scroll', tabindex: r.votes.length > 10 ? '0' : null },
       h('table', { class: 'ballot-table' },
@@ -276,7 +276,11 @@ function row(r, { tied = false, mention = false, index = 0 } = {}) {
     if (!cur || CATS.indexOf(catOf(v)) < CATS.indexOf(catOf(cur))) best.set(v.group, v);
   }
   const sorted = [...best.values()].sort((a, b) => CATS.indexOf(catOf(a)) - CATS.indexOf(catOf(b)));
-  const pubs = new Set(r.votes.map((v) => v.group)).size;
+  // «N из M» — издания, включившие тайтл в основной список (это же число решает спор при равных очках).
+  // Издания, давшие только почётное упоминание, считаются отдельно: очков они не приносят.
+  const inList = new Set(r.votes.filter((v) => v.type !== 'hm').map((v) => v.group));
+  const pubs = inList.size;
+  const mentionsOnly = new Set(r.votes.filter((v) => v.type === 'hm' && !inList.has(v.group)).map((v) => v.group)).size;
   const unit = T.unit[state.method];
   const original = w.title_original && w.title_original !== w.title ? w.title_original : null;
   const ruTitle = lang === 'ru' && w.language && w.language !== 'en' && w.title_ru && w.title_ru !== w.title && w.title_ru !== original ? w.title_ru : null;
@@ -284,7 +288,7 @@ function row(r, { tied = false, mention = false, index = 0 } = {}) {
   const when = seasons.length === 1 ? T.season(seasons[0]) : w.year && w.year < YEAR && w.kind === 'series' ? T.since(w.year) : w.year;
   const where = w.countries?.length ? w.countries.slice(0, 3).join(', ') : null;
   const meta = [original, ruTitle, when, w.countries?.length ? w.countries.join(', ') : null].filter(Boolean).join(' · ');
-  const metaShort = [when, where, T.pubsShort(pubs)].filter(Boolean).join(' · ');
+  const metaShort = [when, where, pubs ? T.pubsShort(pubs) : T.mentionsShort(mentionsOnly)].filter(Boolean).join(' · ');
   const detail = h('div', { class: 'detail', id: `detail-${id}`, hidden: !isOpen }, isOpen ? details(r) : null);
   const placeholder = () => h('span', { class: 'poster missing', 'aria-hidden': 'true' });
   const poster = w.poster
@@ -304,7 +308,8 @@ function row(r, { tied = false, mention = false, index = 0 } = {}) {
     h('span', { class: 'rank-no', 'aria-hidden': 'true' }, mention ? '' : r.place),
     poster,
     h('span', { class: 'title-block' }, h('span', { class: 'title-name' }, w.title), meta ? h('span', { class: 'meta wide-only' }, meta) : null, h('span', { class: 'meta narrow-only' }, metaShort)),
-    h('span', { class: 'vote-cell', 'aria-hidden': 'true' }, h('span', { class: 'vote-count' }, pubs, h('span', { class: 'vote-of' }, T.ofTotal(state.data?.groups ?? pubs))), voteBar(sorted, state.data?.groups ?? pubs)),
+    h('span', { class: 'vote-cell', 'aria-hidden': 'true' }, h('span', { class: 'vote-count' }, pubs ? [pubs, h('span', { class: 'vote-of' }, T.ofTotal(state.data?.groups ?? pubs))] : h('span', { class: 'vote-of' }, T.mentionsShort(mentionsOnly)),
+      pubs && mentionsOnly ? h('span', { class: 'vote-extra' }, T.plusMentions(mentionsOnly)) : null), voteBar(sorted, state.data?.groups ?? pubs)),
     h('span', { class: 'score-num', 'aria-hidden': 'true' }, mention && r.score === 0 ? '—' : num(r.score)),
     h('span', { class: 'chevron', 'aria-hidden': 'true' }));
   return h('article', { class: `entry${tied ? ' tied' : ''}${mention ? ' mention' : ''}`, id }, btn, detail);
