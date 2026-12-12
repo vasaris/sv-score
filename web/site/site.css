@@ -260,8 +260,9 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
 .sources-table .src-meta { display: none; }
 .points-split { display: none; }
 .footer-slim { display: block; }
-.footer-slim a { margin-right: 14px; }
-.footer-links { display: flex; gap: 14px; margin-top: 8px; }
+.footer-slim p:first-child a { margin-right: 14px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
+.footer-links a { white-space: nowrap; }
 .tmdb-logo { display: block; height: 30px; width: auto; margin-top: 10px; }
 @media (max-width: 700px) {
   .top-links a:not(.lang) { display: none; }

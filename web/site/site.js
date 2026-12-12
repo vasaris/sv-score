@@ -11,7 +11,7 @@ const inSlice = (w, sl) => sl === 'all' || (sl === 'foreign' && w.language && w.
 const CATS = ['first', 'top', 'mid', 'low', 'unranked', 'hm'];
 
 const RU = {
-  skip: 'К рейтингу', contact: 'Написать', contactLabel: 'Написать автору в Telegram: @vasaris', more: 'Ещё', moreTitle: 'Книги, музыка, игры: чужие сводки', series: 'Сериалы', film: 'Фильмы', anime: 'Аниме', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
+  skip: 'К рейтингу', contact: 'Написать', contactLabel: 'Написать автору в Telegram: @vasaris', more: 'Ещё', moreTitle: 'Книги, музыка, игры: чужие сводки', moreFooter: 'Книги, музыка, игры', series: 'Сериалы', film: 'Фильмы', anime: 'Аниме', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
   h1: { series: 'Сериалы года', film: 'Фильмы года', anime: 'Аниме года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.',
   coverage: (l, g, early) => `${early ? 'Предварительный рейтинг' : 'Сводный рейтинг'} по ${l} ${form(l, 'списку', 'спискам', 'спискам')} ${g} ${form(g, 'издания', 'изданий', 'изданий')} и критиков.`,
   mostlyEnglish: 'Пока преобладают англоязычные источники.',
@@ -52,7 +52,7 @@ const RU = {
   },
 };
 const EN = {
-  skip: 'Skip to ranking', contact: 'Contact', contactLabel: 'Message the author on Telegram: @vasaris', more: 'More', moreTitle: 'Books, music, games: aggregates elsewhere', series: 'TV shows', film: 'Films', anime: 'Anime', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
+  skip: 'Skip to ranking', contact: 'Contact', contactLabel: 'Message the author on Telegram: @vasaris', more: 'More', moreTitle: 'Books, music, games: aggregates elsewhere', moreFooter: 'Books, music, games', series: 'TV shows', film: 'Films', anime: 'Anime', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
   h1: { series: 'TV shows of the year', film: 'Films of the year', anime: 'Anime of the year' }, subtitle: 'An aggregate of critics’ year-end lists.',
   coverage: (l, g, early) => `${early ? 'A preliminary ranking' : 'An aggregate ranking'} from ${l} ${l === 1 ? 'list' : 'lists'} by ${g} ${g === 1 ? 'publication or critic' : 'publications and critics'}.`,
   mostlyEnglish: 'English-language sources dominate so far.',
@@ -189,6 +189,7 @@ const methodSel = h('select', { id: 'method', onchange: () => { state.method = m
 const sliceSel = h('select', { id: 'slice', onchange: () => { state.slice = sliceSel.value; syncUrl(); draw(); } });
 const fillSlices = () => { sliceSel.replaceChildren(...slicesFor(state.cat).map((s) => h('option', { value: s }, T.s[s]))); sliceSel.value = state.slice; };
 const langLink = h('a', { class: 'lang', hreflang: lang === 'ru' ? 'en' : 'ru', 'aria-label': T.otherLangLabel }, T.otherLang);
+const toTop = h('p', { class: 'to-top' }, h('a', { href: '#ranking' }, T.toTop));
 const toastEl = h('div', { id: 'toast', role: 'status', hidden: true });
 const sectionInputs = {};
 let toastTimer;
@@ -238,10 +239,10 @@ function frame() {
       tools,
       content,
       mentions, sources,
-      h('p', { class: 'to-top' }, h('a', { href: '#ranking' }, T.toTop)),
+      toTop,
       h('footer', { class: 'footer' },
         h('div', {}, h('h2', {}, T.methodHeading), h('p', {}, T.methodText),
-          h('p', { class: 'footer-links' }, h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage), h('a', { href: `${pre}/methodology/#corrections` }, T.correctionsLink), h('a', { href: `${pre}/more/` }, T.moreTitle))),
+          h('p', { class: 'footer-links' }, h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage), h('a', { href: `${pre}/methodology/#corrections` }, T.correctionsLink), h('a', { href: `${pre}/more/` }, T.moreFooter))),
         h('div', {}, h('a', { class: 'brand', href: 'https://t.me/streamingverse', rel: 'noopener' }, h('span', {}, h('span', { class: 'brand-name' }, 'streamingverse'), h('span', { class: 'brand-score' }, '/score'))),
           h('p', {}, T.footerLead, h('a', { href: 'https://t.me/streamingverse', rel: 'noopener' }, '@streamingverse'), T.footerAuthor, h('a', { href: 'https://t.me/vasaris', rel: 'noopener' }, '@vasaris'), '.'), h('p', {}, T.creditLead, h('a', { href: 'https://www.yearendlists.com/', target: '_blank', rel: 'noopener noreferrer' }, 'Year-End Lists'), '.'), h('p', { lang: 'en' }, 'This product uses the TMDB API but is not endorsed or certified by TMDB.'),
           h('a', { href: 'https://www.themoviedb.org/', target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'TMDB' }, h('img', { class: 'tmdb-logo', src: '/tmdb.svg', alt: 'TMDB', width: 42, height: 30, onerror: (e) => e.target.replaceWith('themoviedb.org') }))))),
@@ -352,6 +353,7 @@ function head(data) {
   document.title = `${T.h1[state.cat]} ${YEAR} | Streamingverse Score`;
   search.placeholder = T.searchPh[state.cat];
   tools.hidden = !data;
+  toTop.hidden = !data;
   counts.hidden = !data;
   aboutBtn.hidden = !data;
   if (!data) { aboutPanel.hidden = true; aboutBtn.setAttribute('aria-expanded', 'false'); return; }
