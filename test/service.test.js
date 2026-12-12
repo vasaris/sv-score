@@ -100,7 +100,12 @@ test('публичный сайт: две языковые версии, ста�
       assert.equal(page.status, 200, p);
       assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)|\son[a-z]+=|\sstyle=|__ORIGIN__/i, p);
     }
-    for (const p of ['/og-ru.png', '/og-en.png', '/favicon.svg', '/sources.js']) assert.equal((await fetch(base + p)).status, 200, p);
+    const filmHtml = await (await fetch(`${base}/film/`)).text();
+    assert.match(filmHtml, new RegExp(`og:url" content="https://${host}/film/"`));
+    assert.match(filmHtml, new RegExp(`og:image" content="https://${host}/og-film-ru\\.png"`));
+    assert.match(await (await fetch(`${base}/en/film/`)).text(), /og-film-en\.png/);
+    assert.equal((await fetch(`${base}/film`, { redirect: 'manual' })).headers.get('location'), '/film/');
+    for (const p of ['/og-ru.png', '/og-en.png', '/og-film-ru.png', '/og-film-en.png', '/favicon.svg', '/favicon.png', '/avatar.png', '/apple-touch-icon.png', '/sources.js']) assert.equal((await fetch(base + p)).status, 200, p);
     assert.match((await fetch(`${base}/site.js`)).headers.get('content-type'), /javascript/);
     assert.equal((await fetch(`${base}/site.css`)).headers.get('cache-control'), 'public, max-age=300');
     assert.match(await (await fetch(`${base}/fonts.css`)).text(), /font-family: Inter/);

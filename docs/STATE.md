@@ -1,6 +1,6 @@
 # Состояние проекта (для продолжения работы в новом чате)
 
-Обновлено 12.12.2026, вечер. Запуск (пост в @streamingverse) намечен на 13.12.2026.
+Обновлено 12.12.2026, ночь. Запуск (пост в @streamingverse) намечен на понедельник, 14.12.2026.
 
 ## Что это
 Streamingverse Score: сводный рейтинг по итоговым спискам года. Сайт https://lists.epishelf.com
@@ -30,15 +30,16 @@ Streamingverse Score: сводный рейтинг по итоговым спи
 - People и BBC Culture: без мест. Rolling Stone Canada (Фир) идёт в группу Rolling Stone.
 - Interview with the Vampire = The Vampire Lestat (work 4). The Traitors US (work 35) и UK (work 303) разные.
 
-## Сделать сразу после заливки шага 11
-1. Переподтвердить Artforum (Хоберман): шестое место — инсталляция, ставится «вне зачёта»; ничья 10/10.
-2. Переподтвердить два списка NYT по сериалам (Поневозик, Фрамке) с исходной длиной 11: лишнее «вне зачёта».
-3. Перепривязать The Electric Kiss (сейчас привязан к короткометражке 2024 года).
-4. Удалить пустые группы: John Waters (две), Rolling Stone Canada.
+## Сделано 12.12 после шага 11
+- В базе: Artforum, оба списка NYT (длина 11, лишнее вне зачёта), The Muppet Show в упоминаниях Поневозика.
+- В зачёт добавлены GamesRadar+ (2), Filmkrant, Esquire Germany (2), El País, STEPPE, The Nightly, OHLALÁ!,
+  Town & Country, AARP, ELLE, Télérama (2). Итог: сериалы 32 издания / 38 списков, фильмы 42 / 50.
+- Шаги 12–14: редизайн по дизайн-ревью GPT (шапка, шкала отметок, карточка, поиск, «Методика» и «Источники»
+  на телефоне, аватар канала, превью, отдельный адрес /film/). Картинки превью: `python3 scripts/og.py <аватар>`.
+- Осталось руками: удалить пустые группы John Waters (две) и Rolling Stone Canada.
 
 ## Кандидаты в новые издания (ссылки в отчёте аудитора; сначала проверить самому)
-GamesRadar+ (фильмы и сериалы), Filmkrant, Esquire Germany, El País / Babelia, STEPPE, The Nightly,
-OHLALÁ!, Town & Country. Под вопросом: Télérama, ELLE, AARP. Ждём The Guardian.
+Ждём финальные версии The Guardian и Time Out.
 Российские итоги: Афиша Daily, Кинопоиск, РБК Life, Meduza, Москвич Mag, Собака.ru, Кибер.
 
 ## Не сверено с оригиналом (только по указателю yearendlists.com)

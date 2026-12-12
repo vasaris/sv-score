@@ -25,11 +25,8 @@ a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset:
 .top-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; height: 52px; gap: 24px; }
 .brand { display: inline-flex; align-items: center; gap: 8px; align-self: center; width: max-content; font-weight: 700; font-size: 17px; letter-spacing: -.04em; color: var(--ink); text-decoration: none; white-space: nowrap; }
 .brand-score { color: var(--accent); }
-.brand-mark { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; }
-.brand-mark i { display: block; width: 3px; height: 5px; background: var(--accent); }
-.brand-mark i:nth-child(2) { height: 10px; }
-.brand-mark i:nth-child(3) { height: 7px; }
-.brand-mark i:nth-child(4) { height: 14px; }
+.brand-avatar { display: block; width: 28px; height: 28px; border-radius: 50%; }
+.brand-name { color: #542A4D; }
 .sections { display: flex; gap: 22px; }
 .sections label { position: relative; display: inline-flex; align-items: center; padding: 3px 2px 0; border-bottom: 3px solid transparent; font-weight: 600; color: var(--muted); cursor: pointer; }
 .sections label:has(input:checked) { color: var(--ink); border-color: var(--accent); }

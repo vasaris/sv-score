@@ -115,7 +115,7 @@ const safeUrl = (u) => { try { const x = new URL(u); return x.protocol === 'http
 
 const qs = new URLSearchParams(location.search);
 const state = {
-  cat: qs.get('c') === 'film' ? 'film' : 'series',
+  cat: qs.get('c') === 'film' || /\/film\/?$/.test(location.pathname) ? 'film' : 'series',
   method: METHODS.includes(qs.get('m')) ? qs.get('m') : METHODS[0],
   slice: SLICES.includes(qs.get('f')) ? qs.get('f') : 'all',
   query: '',
@@ -124,15 +124,16 @@ const state = {
 };
 function query() {
   const p = new URLSearchParams();
-  if (state.cat !== 'series') p.set('c', state.cat);
   if (state.method !== METHODS[0]) p.set('m', state.method);
   if (state.slice !== 'all') p.set('f', state.slice);
   const q = p.toString();
   return q ? `?${q}` : '';
 }
 function syncUrl() {
-  history.replaceState(null, '', `${location.pathname}${query()}${location.hash}`);
-  langLink.href = `${lang === 'ru' ? '/en/' : '/'}${query()}`;
+  // Раздел живёт в адресе: у фильмов свой путь, чтобы у ссылки было своё превью.
+  const tail = state.cat === 'film' ? 'film/' : '';
+  history.replaceState(null, '', `${lang === 'ru' ? '/' : '/en/'}${tail}${query()}${location.hash}`);
+  langLink.href = `${lang === 'ru' ? '/en/' : '/'}${tail}${query()}`;
 }
 
 // ---------- голоса ----------
@@ -189,7 +190,7 @@ function setSection(cat) {
 const pre = lang === 'ru' ? '' : '/en';
 
 function frame() {
-  const brand = () => [h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')), h('span', {}, 'streamingverse', h('span', { class: 'brand-score' }, '/score'))];
+  const brand = () => [h('img', { class: 'brand-avatar', src: '/avatar.png', alt: '', width: 28, height: 28 }), h('span', {}, h('span', { class: 'brand-name' }, 'streamingverse'), h('span', { class: 'brand-score' }, '/score'))];
   const sec = (cat) => {
     sectionInputs[cat] = h('input', { type: 'radio', name: 'section', value: cat, checked: state.cat === cat, onchange: () => setSection(cat) });
     return h('label', {}, sectionInputs[cat], T[cat]);
@@ -220,7 +221,7 @@ function frame() {
       h('footer', { class: 'footer' },
         h('div', {}, h('h2', {}, T.methodHeading), h('p', {}, T.methodText),
           h('p', { class: 'footer-links' }, h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage), h('a', { href: `${pre}/methodology/#corrections` }, T.correctionsLink))),
-        h('div', {}, h('a', { class: 'brand', href: 'https://t.me/streamingverse', rel: 'noopener' }, h('span', {}, 'streamingverse', h('span', { class: 'brand-score' }, '/score'))),
+        h('div', {}, h('a', { class: 'brand', href: 'https://t.me/streamingverse', rel: 'noopener' }, h('span', {}, h('span', { class: 'brand-name' }, 'streamingverse'), h('span', { class: 'brand-score' }, '/score'))),
           h('p', {}, T.footerText), h('p', { lang: 'en' }, 'This product uses the TMDB API but is not endorsed or certified by TMDB.'),
           h('a', { href: 'https://www.themoviedb.org/', target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'TMDB' }, h('img', { class: 'tmdb-logo', src: '/tmdb.svg', alt: 'TMDB', width: 42, height: 30, onerror: (e) => e.target.replaceWith('themoviedb.org') }))))),
     toastEl);
