@@ -301,3 +301,4 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
 }
 .sections a[aria-current] { color: var(--ink); border-color: var(--accent); }
 .sections a { align-self: stretch; }
+.top-links a { white-space: nowrap; }

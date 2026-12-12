@@ -11,7 +11,7 @@ const inSlice = (w, sl) => sl === 'all' || (sl === 'foreign' && w.language && w.
 const CATS = ['first', 'top', 'mid', 'low', 'unranked', 'hm'];
 
 const RU = {
-  skip: 'К рейтингу', more: 'Ещё', moreTitle: 'Книги, музыка, игры: чужие сводки', series: 'Сериалы', film: 'Фильмы', anime: 'Аниме', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
+  skip: 'К рейтингу', contact: 'Написать', contactLabel: 'Написать автору в Telegram: @vasaris', more: 'Ещё', moreTitle: 'Книги, музыка, игры: чужие сводки', series: 'Сериалы', film: 'Фильмы', anime: 'Аниме', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
   h1: { series: 'Сериалы года', film: 'Фильмы года', anime: 'Аниме года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.',
   coverage: (l, g, early) => `${early ? 'Предварительный рейтинг' : 'Сводный рейтинг'} по ${l} ${form(l, 'списку', 'спискам', 'спискам')} ${g} ${form(g, 'издания', 'изданий', 'изданий')} и критиков.`,
   mostlyEnglish: 'Пока преобладают англоязычные источники.',
@@ -52,7 +52,7 @@ const RU = {
   },
 };
 const EN = {
-  skip: 'Skip to ranking', more: 'More', moreTitle: 'Books, music, games: aggregates elsewhere', series: 'TV shows', film: 'Films', anime: 'Anime', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
+  skip: 'Skip to ranking', contact: 'Contact', contactLabel: 'Message the author on Telegram: @vasaris', more: 'More', moreTitle: 'Books, music, games: aggregates elsewhere', series: 'TV shows', film: 'Films', anime: 'Anime', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
   h1: { series: 'TV shows of the year', film: 'Films of the year', anime: 'Anime of the year' }, subtitle: 'An aggregate of critics’ year-end lists.',
   coverage: (l, g, early) => `${early ? 'A preliminary ranking' : 'An aggregate ranking'} from ${l} ${l === 1 ? 'list' : 'lists'} by ${g} ${g === 1 ? 'publication or critic' : 'publications and critics'}.`,
   mostlyEnglish: 'English-language sources dominate so far.',
@@ -231,7 +231,7 @@ function frame() {
       h('nav', { class: 'sections', 'aria-label': T.section }, SECTIONS.map(sec), h('a', { href: `${pre}/more/`, title: T.moreTitle }, T.more)),
       h('div', { class: 'top-links' },
         h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage),
-        h('a', { class: 'channel', href: 'https://t.me/vasaris', rel: 'noopener', 'aria-label': 'Telegram @vasaris' }, 'Telegram'),
+        h('a', { class: 'channel', href: 'https://t.me/vasaris', rel: 'noopener', 'aria-label': T.contactLabel }, T.contact),
         langLink))),
     h('main', { class: 'shell' },
       h('section', { class: 'intro', 'aria-labelledby': 'page-title' }, h('div', { class: 'intro-head' }, h1, aboutBtn), counts, aboutPanel),
@@ -370,7 +370,7 @@ function head(data) {
     h('p', {}, [T.coverage(data.lists, data.groups, data.maturity !== 'broad'), data.groups > 0 && english / data.groups > 0.7 ? T.mostlyEnglish : null, T.notice[data.maturity] ?? null].filter(Boolean).join(' ')),
     h('p', {}, T.updated(when)),
     h('p', { class: 'about-links' }, h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: '#sources' }, T.whoCounted), h('a', { href: `${pre}/sources/` }, T.allSources),
-      h('a', { href: 'https://t.me/vasaris', rel: 'noopener' }, 'Telegram')));
+      h('a', { href: 'https://t.me/vasaris', rel: 'noopener' }, T.contact)));
 }
 
 function draw() {
