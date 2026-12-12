@@ -2,6 +2,7 @@
 //   ranked   — группы с одинаковым rank делят подряд идущие места (ничья);
 //   unranked — все пункты делят места 1..N;
 //   mixed    — сначала пункты с местами, оставшиеся делят хвост.
+// Позиция «вне зачёта» (out) занимает место наравне с основными: размер списка и места соседей не меняются.
 // Нумерация источника сохраняется в source_rank; пропуски в ней ловят проверки, а не это место.
 
 export function normalizeList(list) {
@@ -18,7 +19,7 @@ export function normalizeList(list) {
       rank_to: null,
       ranked: false,
     };
-    (e.entry_type === 'main' ? main : hm).push(row);
+    (e.entry_type === 'hm' ? hm : main).push(row);
   });
 
   const size = main.length;

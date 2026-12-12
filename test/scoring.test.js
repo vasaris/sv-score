@@ -173,3 +173,23 @@ test('издание с одним лишь блоком упоминаний н
   const agg = aggregate([full, only]);
   assert.deepEqual([agg.groups, agg.lists, agg.rows.find((r) => r.workId === 'B').hmGroups, agg.rows.find((r) => r.workId === 'A').mentionShare], [1, 1, 1, 1]);
 });
+
+test('позиция «вне зачёта» сохраняет размер списка и места соседей, очков не получает', () => {
+  // Список без мест из 11 строк, одна из которых трансляция: десять сериалов делят бюджет одиннадцати.
+  const eleven = { id: 'l1', groupId: 'g1', kind: 'editorial', entries: [
+    ...seq(10).map((workId) => ({ workId, type: 'main', rankFrom: 1, rankTo: 11, ranked: false })),
+    { workId: null, type: 'out', rankFrom: 1, rankTo: 11, ranked: false },
+  ] };
+  const a = aggregate([eleven]);
+  near(a.rows[0].score, listBudget(SV, 11) / 11);
+  assert.equal(a.rows.length, 10);
+  assert.ok(a.rows.every((r) => r.workId !== null));
+  // Ранжированный список: шестое место занято инсталляцией, седьмое остаётся седьмым.
+  const gap = { id: 'l2', groupId: 'g2', kind: 'personal', entries: [
+    ...seq(5).map((workId, i) => ({ workId, type: 'main', rankFrom: i + 1, rankTo: i + 1 })),
+    { workId: null, type: 'out', rankFrom: 6, rankTo: 6 },
+    { workId: 'w7', type: 'main', rankFrom: 7, rankTo: 7 },
+  ] };
+  const b = aggregate([gap]);
+  near(b.rows.find((r) => r.workId === 'w7').score, 2);
+});

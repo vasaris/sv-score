@@ -9,17 +9,20 @@ const CATS = ['first', 'top', 'mid', 'low', 'unranked', 'hm'];
 
 const RU = {
   skip: 'К рейтингу', series: 'Сериалы', film: 'Фильмы', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
-  h1: { series: 'Сериалы года', film: 'Фильмы года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.', updated: (d) => `Обновлено ${d}.`, methodology: 'Методика', sourcesPage: 'Источники', season: (n) => `${n}-й сезон`, since: (y) => `с ${y}`,
+  h1: { series: 'Сериалы года', film: 'Фильмы года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.',
+  coverage: (l, g, early) => `${early ? 'Предварительный рейтинг' : 'Сводный рейтинг'} по ${l} ${form(l, 'списку', 'спискам', 'спискам')} ${g} ${form(g, 'издания', 'изданий', 'изданий')} и критиков.`,
+  mostlyEnglish: 'Пока преобладают англоязычные источники.', inRanking: (n) => `${plural(n, 'тайтл', 'тайтла', 'тайтлов')} в рейтинге`, excluded: (n) => `вне зачёта: ${n}`, mentionedMore: (n) => `ещё ${n} ${form(n, 'упомянут', 'упомянуты', 'упомянуты')}`,
+  updated: (d) => `Обновлено ${d}.`, methodology: 'Методика', sourcesPage: 'Источники', season: (n) => `${n}-й сезон`, since: (y) => `с ${y}`,
   lists: (n) => plural(n, 'список', 'списка', 'списков'), publications: (n) => plural(n, 'издание', 'издания', 'изданий'), titles: (n) => plural(n, 'тайтл', 'тайтла', 'тайтлов'),
   sourceJump: 'источники',
-  notice: { forming: 'Выборка пока мала: до 10 изданий места мало что значат.', preliminary: 'Рейтинг предварительный: списков ещё немного, места будут меняться.', growing: 'Выборка растёт: верх рейтинга уже устойчив, середина ещё подвижна.' },
-  method: 'Методика', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'По числу списков', 'dftv-2026': 'Линейная шкала' },
+  notice: { forming: 'Выборка пока мала: до 10 изданий места мало что значат.', preliminary: 'Рейтинг предварительный: списков ещё немного, места будут меняться.', growing: 'Выборка растёт: места ещё меняются с каждым новым списком.' },
+  method: 'Методика', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Взвешенные попадания', 'dftv-2026': 'Линейная шкала' },
   slice: 'Срез', s: { all: 'Все', foreign: 'Неанглоязычные', anime: 'Аниме', doc: 'Документальные' },
   searchLabel: 'Поиск', searchPh: { series: 'Название сериала', film: 'Название фильма' },
   ranking: 'Рейтинг', results: (a, b) => `Показано ${a} из ${b}`, legend: 'Как издание оценило тайтл',
   labels: ['1-е место', '2–3-е', '4–10-е', '11-е и ниже', 'список без мест', 'упоминание'],
-  colTitle: 'Тайтл', colVotes: 'Издания', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Списки', 'dftv-2026': 'Очки' },
-  unit: { 'streamingverse-v1.0': 'очки', 'mentions-v1': 'списков', 'dftv-2026': 'очки' },
+  colTitle: 'Тайтл', colVotes: 'Издания', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Попадания', 'dftv-2026': 'Очки' },
+  unit: { 'streamingverse-v1.0': 'очки', 'mentions-v1': 'попадания', 'dftv-2026': 'очки' },
   tie: (p, n, s) => `${p}-е место делят ${plural(n, 'тайтл', 'тайтла', 'тайтлов')}: у каждого ${s}`, rank: 'Место',
   votesHead: (g, l) => g === l ? `Голоса: ${T.publications(g)}` : `Голоса: ${T.publications(g)}, ${T.lists(l)}`, copy: 'Скопировать ссылку', copied: 'Ссылка скопирована', copyPrompt: 'Скопируйте ссылку',
   th: ['Издание', 'Позиция', 'Сезон', 'Очки'],
@@ -39,17 +42,20 @@ const RU = {
 };
 const EN = {
   skip: 'Skip to ranking', series: 'TV shows', film: 'Films', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
-  h1: { series: 'TV shows of the year', film: 'Films of the year' }, subtitle: 'An aggregate of critics’ year-end lists.', updated: (d) => `Updated ${d}.`, methodology: 'Methodology', sourcesPage: 'Sources', season: (n) => `Season ${n}`, since: (y) => `since ${y}`,
+  h1: { series: 'TV shows of the year', film: 'Films of the year' }, subtitle: 'An aggregate of critics’ year-end lists.',
+  coverage: (l, g, early) => `${early ? 'A preliminary ranking' : 'An aggregate ranking'} from ${l} ${l === 1 ? 'list' : 'lists'} by ${g} ${g === 1 ? 'publication or critic' : 'publications and critics'}.`,
+  mostlyEnglish: 'English-language sources dominate so far.', inRanking: (n) => `${n} ${n === 1 ? 'title' : 'titles'} ranked`, excluded: (n) => `out of scope: ${n}`, mentionedMore: (n) => `${n} more mentioned`,
+  updated: (d) => `Updated ${d}.`, methodology: 'Methodology', sourcesPage: 'Sources', season: (n) => `Season ${n}`, since: (y) => `since ${y}`,
   lists: (n) => `${n} ${n === 1 ? 'list' : 'lists'}`, publications: (n) => `${n} ${n === 1 ? 'publication' : 'publications'}`, titles: (n) => `${n} ${n === 1 ? 'title' : 'titles'}`,
   sourceJump: 'sources',
-  notice: { forming: 'Early sample: rankings are unstable with fewer than 10 publications.', preliminary: 'Preliminary ranking: there are few lists yet and places will move.', growing: 'The sample is growing: the top is stable, the middle still moves.' },
-  method: 'Scoring method', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'By list count', 'dftv-2026': 'Linear scale' },
+  notice: { forming: 'Early sample: rankings are unstable with fewer than 10 publications.', preliminary: 'Preliminary ranking: there are few lists yet and places will move.', growing: 'The sample is growing: places still move with every new list.' },
+  method: 'Scoring method', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Weighted mentions', 'dftv-2026': 'Linear scale' },
   slice: 'Filter', s: { all: 'All', foreign: 'Non-English', anime: 'Anime', doc: 'Documentaries' },
   searchLabel: 'Search', searchPh: { series: 'Search TV shows', film: 'Search films' },
   ranking: 'Ranking', results: (a, b) => `Showing ${a} of ${b}`, legend: 'How a publication rated the title',
   labels: ['1st place', '2nd–3rd', '4th–10th', '11th and below', 'unranked list', 'mention'],
-  colTitle: 'Title', colVotes: 'Publications', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Lists', 'dftv-2026': 'Points' },
-  unit: { 'streamingverse-v1.0': 'pts', 'mentions-v1': 'lists', 'dftv-2026': 'pts' },
+  colTitle: 'Title', colVotes: 'Publications', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Mentions', 'dftv-2026': 'Points' },
+  unit: { 'streamingverse-v1.0': 'pts', 'mentions-v1': 'mentions', 'dftv-2026': 'pts' },
   tie: (p, n, s) => `${n} titles share rank ${p} with ${s} each`, rank: 'Rank',
   votesHead: (g, l) => g === l ? `Votes: ${T.publications(g)}` : `Votes: ${T.publications(g)}, ${T.lists(l)}`, copy: 'Copy link', copied: 'Link copied', copyPrompt: 'Copy this link',
   th: ['Publication', 'Placement', 'Season', 'Points'],
@@ -69,6 +75,10 @@ const EN = {
 };
 const T = lang === 'ru' ? RU : EN;
 
+function form(n, one, few, many) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many;
+}
 function plural(n, one, few, many) {
   const a = Math.abs(n) % 100, b = a % 10;
   return `${n} ${a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many}`;
@@ -283,7 +293,7 @@ function status(kind) {
 
 function matches(w) {
   const bySlice = state.slice === 'all' || (state.slice === 'foreign' && w.language && w.language !== 'en') || (state.slice === 'anime' && w.anime) || (state.slice === 'doc' && w.documentary);
-  return bySlice && (!state.query || `${w.title} ${w.title_original ?? ''} ${w.title_ru ?? ''}`.toLocaleLowerCase().includes(state.query));
+  return bySlice && (!state.query || `${w.title} ${w.title_original ?? ''} ${w.title_ru ?? ''} ${(w.aka ?? []).join(' ')}`.toLocaleLowerCase().includes(state.query));
 }
 
 function head(data) {
@@ -294,9 +304,14 @@ function head(data) {
   counts.hidden = !data;
   if (!data) { subtitle.textContent = T.subtitle; return; }
   const cell = (label) => { const [n, ...words] = label.split(' '); return h('span', {}, h('strong', {}, n), ` ${words.join(' ')}`); };
-  counts.replaceChildren(cell(T.lists(data.lists)), cell(T.publications(data.groups)), cell(T.titles(data.rows.length)), h('a', { href: '#sources' }, T.sourceJump));
+  const inRanking = data.rows.filter((r) => r.score > 0).length;
+  const onlyMentioned = data.rows.length - inRanking;
+  counts.replaceChildren(cell(T.lists(data.lists)), cell(T.publications(data.groups)), cell(T.inRanking(inRanking)),
+    onlyMentioned > 0 ? h('span', { class: 'counts-more' }, T.mentionedMore(onlyMentioned)) : null, h('a', { href: '#sources' }, T.sourceJump));
   const when = new Date(data.generated_at).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  subtitle.textContent = `${T.subtitle} ${T.updated(when)}`;
+  const english = data.sources.filter((s) => s.language === 'en' && s.lists.some((l) => l.counted)).length;
+  const early = data.maturity !== 'broad';
+  subtitle.textContent = [T.coverage(data.lists, data.groups, early), data.groups > 0 && english / data.groups > 0.7 ? T.mostlyEnglish : null, T.updated(when)].filter(Boolean).join(' ');
 }
 
 function draw() {
@@ -337,7 +352,7 @@ function draw() {
       return h('div', { class: 'source-row' },
         href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, s.name) : h('span', {}, s.name),
         h('span', {}, l.title, l.author ? ` · ${l.author}` : ''),
-        h('span', {}, l.supplement ? T.mentionsOnly(l.mentions) : [l.rank_type === 'unranked' ? T.unranked(l.size) : T.ranked(l.size), l.counted ? '' : ` · ${T.notCounted}`]));
+        h('span', {}, l.supplement ? T.mentionsOnly(l.mentions) : [l.rank_type === 'unranked' ? T.unranked(l.size) : T.ranked(l.size), l.excluded ? ` · ${T.excluded(l.excluded)}` : '', l.counted ? '' : ` · ${T.notCounted}`]));
     }))));
 }
 

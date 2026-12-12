@@ -19,7 +19,7 @@
 <link rel="alternate" hreflang="en" href="/en/methodology/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/fonts.css">
-<link rel="stylesheet" href="/site.css?v=14">
+<link rel="stylesheet" href="/site.css?v=15">
 </head>
 <body>
 <header class="top"><div class="shell top-inner">
@@ -29,7 +29,7 @@
 </div></header>
 <main class="shell"><div class="prose">
 <h1>Methodology</h1>
-<p class="lede">Version 1.0, fixed on 7 December 2026, before any real lists were counted. Rules change only with a new version noted on this page.</p>
+<p class="lede">Version 1.0, fixed on 7 December 2026, before any real lists were counted. Rules change only with a new version noted on this page. On 12 December, before the ranking was published, two clarifications were added: when a list counts as ranked and how out-of-scope entries are handled. The points scale did not change.</p>
 
 <h2>What is counted</h2>
 <p>Year-end lists from publications and critics. Only primary lists count. Other aggregates are not included.</p>
@@ -41,10 +41,13 @@
 </table></div>
 <ul>
 <li>First place is worth the same in a list of any length.</li>
-<li>One list hands out between 37.25 points (a top 10) and 44.75 (a top 25 or longer). A long list weighs at most 20% more than a top 10.</li>
+<li>A list of ten or more hands out between 37.25 points (a top 10) and 44.75 (a top 25 or longer): a long list weighs about 20% more than a top 10. A list shorter than ten hands out less: a top 5 gives 29 points.</li>
 <li>Places below 25 earn no points but stay on the title's card.</li>
 <li>In a tie, each title gets the average of the tied places. Two second places get (7 + 5) / 2 = 6 each, and the next title counts as fourth.</li>
-<li>In an unranked list all entries split the points evenly: each title in an unordered top 10 gets 3.725. An alphabetical list is treated as unranked.</li>
+<li>In an unranked list all entries split the points evenly: each title in an unordered top 10 gets 3.725. An alphabetical list is treated as unranked. The longer such a list, the less each entry gets: about 1.7 points in a list of 26.</li>
+<li>A list counts as ranked only when the ranks are proven: the publication says so, the entries carry rank numbers, or there is an unambiguous countdown. The order of gallery cards, a slide counter or release-date order is not a ranking.</li>
+<li>An entry that is neither a film nor a TV show (a sports broadcast, an installation, a clip) earns no points but stays in the list: its length and the places of the other titles do not change.</li>
+<li>Points are summed without rounding. Only the number shown in the table is rounded.</li>
 <li>Honorable mentions earn no points and are shown with a separate mark. A shared block of mentions on a page of critics’ individual lists is treated the same way and does not affect the publication’s vote.</li>
 </ul>
 
@@ -74,7 +77,7 @@
 <tr><th>Publications counted</th><th>Status</th></tr>
 <tr><td>fewer than 10</td><td>early sample, ranks mean little</td></tr>
 <tr><td>10–29</td><td>preliminary ranking</td></tr>
-<tr><td>30–59</td><td>the top is stable, the middle still moves</td></tr>
+<tr><td>30–59</td><td>growing sample, places still move with every new list</td></tr>
 <tr><td>60 or more</td><td>broad sample</td></tr>
 </table></div>
 <p>The thresholds are editorial, not statistical.</p>
@@ -82,12 +85,12 @@
 <h2>Other scoring methods</h2>
 <p>The same lists can be recounted in two other ways, selectable in the menu above the table. Both are a check: a title that ranks high under every method does not owe its place to the chosen scale.</p>
 <ul>
-<li><strong>By list count.</strong> One point for appearing on a main list, regardless of placement. Shows who is mentioned most often.</li>
-<li><strong>Linear scale.</strong> Points equal the list length minus the rank plus one: in a top 10, first place earns 10 points and tenth earns 1; in a top 50, first earns 50. An entry on an unranked list earns half its length, a mention 0.5. Long lists weigh far more than short ones under this method. It is used, for example, by Damn Fine TV, an aggregate TV ranking, a Reddit user’s project.</li>
+<li><strong>Weighted mentions.</strong> One mention for appearing on a publication’s main list, regardless of placement. When several individual lists from one publication are counted, the mention is divided by their number: a title on two of four critics’ lists gets 0.5. Shows who is named most often.</li>
+<li><strong>Linear scale.</strong> Points equal the list length minus the rank plus one: in a top 10, first place earns 10 points and tenth earns 1; in a top 50, first earns 50. An entry on an unranked list earns the average over all places, (length + 1) / 2: 5.5 in a top 10. A mention earns 0.5. Long lists weigh far more than short ones under this method. It is used, for example, by Damn Fine TV, an aggregate TV ranking, a Reddit user’s project.</li>
 </ul>
 
 <h2>Where the data comes from</h2>
-<p>Each list is parsed from its original page and counted only after a manual check. Posters and title details come from TMDB. Every counted list is linked on the <a href="/en/sources/">Sources</a> page.</p>
+<p>Lists are collected from the original publications and from the <a href="https://www.yearendlists.com/" rel="noopener">Year-End Lists</a> index. AI is among the tools used to collect and check the data; the author decides what is counted. Some lists have so far been checked against the index only. Posters and title details come from TMDB. Every counted list is linked on the <a href="/en/sources/">Sources</a> page.</p>
 
 <h2 id="corrections">Corrections</h2>
 <p>If a placement or title was carried over incorrectly, or a list was counted twice or missed, write to <a href="https://t.me/streamingverse" rel="noopener">@streamingverse</a>. After a fix the ranking is recalculated in full, and significant corrections are logged here with a date.</p>

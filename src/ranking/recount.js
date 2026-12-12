@@ -20,8 +20,8 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
     id: String(l.id),
     groupId: String(l.group_id),
     kind: l.kind,
-    entries: l.entries.filter((e) => e.work_id !== null).map((e) => ({
-      workId: String(e.work_id), type: e.entry_type, rankFrom: e.rank_from ?? undefined, rankTo: e.rank_to ?? undefined, ranked: e.ranked,
+    entries: l.entries.filter((e) => e.work_id !== null || e.entry_type === 'out').map((e) => ({
+      workId: e.work_id === null ? null : String(e.work_id), type: e.entry_type, rankFrom: e.rank_from ?? undefined, rankTo: e.rank_to ?? undefined, ranked: e.ranked,
     })),
   }));
 
@@ -31,11 +31,28 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
   for (const l of input) { if (!perGroup.has(l.groupId)) perGroup.set(l.groupId, []); perGroup.get(l.groupId).push(l); }
   for (const gl of perGroup.values()) for (const l of countedLists(gl)) counted.add(l.id);
 
+  // Как тайтл называли сами издания, если это не совпадает с карточкой (старое название шоу, перевод):
+  // по этим вариантам его находит поиск на сайте.
+  const akaByWork = new Map();
+  for (const e of entries) {
+    if (e.work_id === null || e.work_id === undefined || typeof e.raw_title !== 'string') continue;
+    const k = String(e.work_id);
+    if (!akaByWork.has(k)) akaByWork.set(k, new Map());
+    const t = e.raw_title.trim().slice(0, 80);
+    if (t) akaByWork.get(k).set(t.toLocaleLowerCase(), t);
+  }
+  const aka = (w) => {
+    const own = [w.title_en, w.title_original, w.title_ru].filter(Boolean).map((t) => t.toLocaleLowerCase());
+    return [...(akaByWork.get(String(w.id)) ?? new Map()).entries()]
+      .filter(([low]) => !own.some((t) => low.includes(t))).map(([, t]) => t).sort().slice(0, 6);
+  };
+
   const publicWork = (w) => ({
     id: Number(w.id), kind: w.kind, title: w.title_en ?? w.title_original, title_original: w.title_original, title_ru: w.title_ru ?? null,
     year: w.year ?? null, language: w.original_language ?? null, countries: w.countries ?? [], anime: w.is_anime === true,
     documentary: w.is_documentary === true, poster: w.poster_path ?? null,
     tmdb: w.tmdb_id ? { type: w.tmdb_type, id: w.tmdb_id } : null,
+    aka: aka(w),
   });
 
   const sources = [...perGroup.keys()].map((gid) => {
@@ -45,7 +62,7 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
       lists: perGroup.get(gid).map((l) => {
         const src = byList.get(l.id);
         return { id: Number(src.id), title: src.title, url: src.canonical_url, kind: src.kind, author: src.author ?? null,
-          counted: counted.has(l.id), supplement: isSupplement(l), mentions: src.entries.filter((e) => e.entry_type === 'hm').length, size: src.entries.filter((e) => e.entry_type === 'main').length, rank_type: src.rank_type,
+          counted: counted.has(l.id), supplement: isSupplement(l), mentions: src.entries.filter((e) => e.entry_type === 'hm').length, size: src.entries.filter((e) => e.entry_type !== 'hm').length, excluded: src.entries.filter((e) => e.entry_type === 'out').length, rank_type: src.rank_type,
           published: src.publication_date ?? null };
       }),
     };
@@ -79,7 +96,7 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
             group: g.slug, source: g.name, list_id: Number(src.id), list: src.title, url: src.canonical_url, author: src.author ?? null,
             type: v.main ? 'main' : 'hm',
             rank: v.main && e.ranked ? (e.rank_from === e.rank_to ? e.rank_from : [e.rank_from, e.rank_to]) : null,
-            of: src.entries.filter((x) => x.entry_type === 'main').length,
+            of: src.entries.filter((x) => x.entry_type !== 'hm').length,
             season: e?.season_number ?? null,
             points: Math.round(v.points * 10000) / 10000,
           };
@@ -104,7 +121,7 @@ export async function recount(sql, { year, category }) {
          and l.list_scope = 'general' and g.in_main`;
     const ids = lists.map((l) => l.id);
     const entries = ids.length === 0 ? [] : await tx`
-      select l.id as list_id, e.entry_type, e.rank_from, e.rank_to, e.ranked, e.season_number, coalesce(w.merged_into, w.id) as work_id
+      select l.id as list_id, e.entry_type, e.rank_from, e.rank_to, e.ranked, e.season_number, e.raw_title, coalesce(w.merged_into, w.id) as work_id
         from lists l join list_entries e on e.revision_id = l.current_revision left join works w on w.id = e.work_id
        where l.id in ${tx(ids)}`;
     const workIds = [...new Set(entries.map((e) => e.work_id).filter((x) => x !== null))];

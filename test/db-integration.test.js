@@ -171,12 +171,19 @@ test('закрытая часть на настоящей базе: импорт
     assert.equal((await call('POST', `/admin/api/lists/${listId}/withdraw`, {})).status, 200);
     const imp3 = await call('POST', '/admin/api/drafts', { url: 'https://weekly.example/tv/best-tv-shows-2026/' });
     assert.deepEqual([imp3.body.id, imp3.body.duplicate], [imp2.body.id, false], 'снятый список возвращает свой черновик в очередь');
-    const trimmed = { lists: [{ ...again.lists[0], entries: again.lists[0].entries.slice(0, 4) }] };
+    const trimmed = { lists: [{ ...again.lists[0], entries: [...again.lists[0].entries.slice(0, 4),
+      { raw_title: 'The World Cup', entry_type: 'out', rank: 1, season_number: null, work: null }] }] };
     const ok3 = await call('POST', `/admin/api/drafts/${imp3.body.id}/approve`, trimmed);
     assert.equal(ok3.status, 200, JSON.stringify(ok3.body));
     assert.equal((await sql`select count(*)::int as n from list_revisions`)[0].n, 2, 'ревизия та же, не третья');
     const [cur] = await sql`select current_revision from lists where id = ${listId}`;
-    assert.equal((await sql`select count(*)::int as n from list_entries where revision_id = ${cur.current_revision}`)[0].n, 4, 'позиции ревизии переписаны');
+    assert.equal((await sql`select count(*)::int as n from list_entries where revision_id = ${cur.current_revision}`)[0].n, 5, 'позиции ревизии переписаны');
+    assert.deepEqual((await sql`select entry_type, rank_from, work_id from list_entries where revision_id = ${cur.current_revision} and entry_type = 'out'`)[0],
+      { entry_type: 'out', rank_from: 1, work_id: null }, 'позиция вне зачёта хранится без произведения и со своим местом');
+    const outPub = await (await fetch(`${base}/api/rankings/2026/series`)).json();
+    assert.equal(outPub.rows.length, 4, 'вне зачёта в рейтинг не попадает');
+    assert.equal(outPub.rows[0].votes[0].of, 5, 'но входит в размер списка');
+    assert.equal(outPub.rows[0].score, 7, 'и первое место остаётся за ней: лучший сериал получает очки второго');
     // возвращаем полный состав для проверок ниже
     assert.equal((await call('POST', `/admin/api/lists/${listId}/withdraw`, {})).status, 200);
     const imp4 = await call('POST', '/admin/api/drafts', { url: 'https://weekly.example/tv/best-tv-shows-2026/' });

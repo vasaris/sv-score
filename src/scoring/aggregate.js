@@ -13,7 +13,7 @@ import { METHODS, DEFAULT_METHOD, rangePoints } from './methods.js';
 const EPS = 1e-9;
 
 /**
- * @typedef {{ workId: string, type: 'main'|'hm', rankFrom?: number, rankTo?: number, ranked?: boolean }} Entry
+ * @typedef {{ workId: string|null, type: 'main'|'hm'|'out', rankFrom?: number, rankTo?: number, ranked?: boolean }} Entry
  *   main: rankFrom..rankTo — занятые места (одно место, ничья или весь список без порядка);
  *   ranked=false — место условное (список без мест), в «среднее место» не идёт.
  * @typedef {{ id: string, groupId: string, kind: 'editorial'|'personal', entries: Entry[] }} List
@@ -32,7 +32,8 @@ export const isSupplement = (l) => !l.entries.some((e) => e.type === 'main');
 /** Очки и признаки одного списка по тайтлам. Два сезона одного сериала в списке — берётся лучший. */
 export function scoreList(list, method) {
   const main = list.entries.filter((e) => e.type === 'main');
-  const size = main.length;
+  // Позиции «вне зачёта» очков не получают, но входят в размер списка: вес остальных не меняется.
+  const size = main.length + list.entries.filter((e) => e.type === 'out').length;
   /** @type {Map<string, {points:number, main:boolean, hm:boolean, first:boolean, rank:number|null}>} */
   const out = new Map();
   const touch = (id) => {

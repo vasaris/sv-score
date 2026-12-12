@@ -48,6 +48,7 @@ h1 { font-size: 28px; line-height: 1.15; letter-spacing: -.035em; font-weight: 7
 .counts { display: flex; gap: 18px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .counts strong { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
 .counts a { margin-left: 2px; }
+.counts-more { margin-left: -10px; }
 
 /* фильтры и легенда */
 .controls { display: flex; gap: 8px; align-items: center; }

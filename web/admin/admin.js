@@ -288,7 +288,8 @@ async function renderDraft(id, note) {
       const rank = h('input', { type: 'number', min: 1, max: 1000, value: e.rank ?? '', 'aria-label': 'Место', onchange: () => { e.rank = rank.value === '' ? null : Number(rank.value); } });
       e.rankInput = rank;
       const type = h('select', { 'aria-label': 'Тип позиции', onchange: () => { e.entry_type = type.value; refresh(); } },
-        h('option', { value: 'main', selected: e.entry_type === 'main' }, 'основная'), h('option', { value: 'hm', selected: e.entry_type === 'hm' }, 'упоминание'));
+        h('option', { value: 'main', selected: e.entry_type === 'main' }, 'основная'), h('option', { value: 'hm', selected: e.entry_type === 'hm' }, 'упоминание'),
+        h('option', { value: 'out', selected: e.entry_type === 'out', title: 'Не фильм и не сериал: место и размер списка сохраняются, очков нет' }, 'вне зачёта'));
       const title = h('input', { value: e.raw_title, 'aria-label': 'Название', onchange: () => { e.raw_title = title.value; if (!q.value) q.value = title.value; } });
       const season = h('input', { type: 'number', min: 0, max: 99, value: e.season_number ?? '', 'aria-label': 'Сезон', onchange: () => { e.season_number = season.value === '' ? null : Number(season.value); } });
       const rm = h('button', { type: 'button', class: 'danger', onclick: () => { e.removed = !e.removed; rm.textContent = e.removed ? 'вернуть' : 'убрать'; fill(); } }, 'убрать');
@@ -302,9 +303,10 @@ async function renderDraft(id, note) {
 
     function refresh() {
       const live = model.entries.filter((e) => !e.removed);
-      const missing = live.filter((e) => !e.chosen).length;
-      const look = live.filter((e) => e.chosen && e.status !== 'auto' && !e.touched).length;
+      const missing = live.filter((e) => !e.chosen && e.entry_type !== 'out').length;
+      const look = live.filter((e) => e.chosen && e.status !== 'auto' && !e.touched && e.entry_type !== 'out').length;
       counter.textContent = `позиций: ${live.filter((e) => e.entry_type === 'main').length} + упоминаний: ${live.filter((e) => e.entry_type === 'hm').length}`
+        + (live.some((e) => e.entry_type === 'out') ? ` + вне зачёта: ${live.filter((e) => e.entry_type === 'out').length}` : '')
         + (missing ? ` · без произведения: ${missing}` : '') + (look ? ` · подставлено по подсказке, проверьте: ${look}` : '');
     }
     body.append(...model.entries.map(drawRow));
@@ -323,7 +325,7 @@ async function renderDraft(id, note) {
     const orderSel = bind(h('select', {}, opt('ranked', 'с местами', model.order), opt('unranked', 'без мест', model.order)), 'order');
     // Номера есть на странице, но в разбор не попали: места проставляются по порядку строк.
     const number = (countdown) => {
-      const main = model.entries.filter((e) => !e.removed && e.entry_type === 'main');
+      const main = model.entries.filter((e) => !e.removed && e.entry_type !== 'hm');
       main.forEach((e, i) => { e.rank = countdown ? main.length - i : i + 1; e.rankInput.value = e.rank; });
       model.order = 'ranked'; orderSel.value = 'ranked'; model.numbering = countdown ? 'countdown' : 'down';
     };

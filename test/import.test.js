@@ -330,3 +330,13 @@ test('нумерация: ничья, подписанная нижним мес
   assert.equal(checkList(withRanks([5, 5, 3, 2, 1]), page, reversedExtraction).checks.rank_sequence.ok, true);
   assert.equal(checkList(withRanks([5, 5, 2, 2, 1]), page, reversedExtraction).checks.rank_sequence.ok, false);
 });
+
+test('позиция «вне зачёта» занимает место: соседи не сдвигаются', () => {
+  const l = normalizeList({ title: 't', category: 'film', ranking_year: 2026, kind: 'personal', author: 'A', rank_type: 'ranked', declared_size: null,
+    entries: [[1, 'main'], [2, 'main'], [3, 'out'], [4, 'main'], [5, 'main'], [5, 'main']].map(([rank, entry_type], i) => ({ raw_title: `t${i}`, entry_type, rank, season_number: null })) });
+  assert.deepEqual(l.entries.map((e) => [e.entry_type, e.rank_from, e.rank_to]),
+    [['main', 1, 1], ['main', 2, 2], ['out', 3, 3], ['main', 4, 4], ['main', 5, 6], ['main', 5, 6]]);
+  const u = normalizeList({ title: 't', category: 'series', ranking_year: 2026, kind: 'personal', author: 'A', rank_type: 'unranked', declared_size: null,
+    entries: ['main', 'out', 'main'].map((entry_type, i) => ({ raw_title: `t${i}`, entry_type, rank: null, season_number: null })) });
+  assert.deepEqual(u.entries.map((e) => [e.rank_from, e.rank_to, e.ranked]), [[1, 3, false], [1, 3, false], [1, 3, false]]);
+});

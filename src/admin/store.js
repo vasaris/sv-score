@@ -113,11 +113,13 @@ export function createStore(sql) {
     if (!Array.isArray(d.entries) || d.entries.length === 0 || d.entries.length > 600) throw bad('entries', 'нет позиций');
     const entries = d.entries.map((e, i) => {
       if (typeof e.raw_title !== 'string' || e.raw_title.trim().length === 0 || e.raw_title.length > 300) throw bad('entry', `позиция ${i + 1}: название`);
-      if (!['main', 'hm'].includes(e.entry_type)) throw bad('entry', `позиция ${i + 1}: тип`);
+      if (!['main', 'hm', 'out'].includes(e.entry_type)) throw bad('entry', `позиция ${i + 1}: тип`);
       const rank = e.rank ?? null;
       if (rank !== null && (!Number.isInteger(rank) || rank < 1 || rank > 1000)) throw bad('entry', `позиция ${i + 1}: место`);
       const season = e.season_number ?? null;
       if (season !== null && (!Number.isInteger(season) || season < 0 || season > 99)) throw bad('entry', `позиция ${i + 1}: сезон`);
+      // «Вне зачёта»: строка списка, которая не фильм и не сериал. Произведение ей не нужно.
+      if (e.entry_type === 'out') return { raw_title: e.raw_title, entry_type: 'out', rank, season_number: null, work: null };
       const w = e.work;
       const okTmdb = w && ['movie', 'tv'].includes(w.tmdb_type) && Number.isInteger(w.tmdb_id) && w.tmdb_id > 0;
       const okManual = w && w.manual === true;
@@ -130,7 +132,8 @@ export function createStore(sql) {
     });
     // Блок из одних упоминаний допустим: это приложение к материалу, в подсчёте он только ставит отметки.
     if (entries.length === 0) throw bad('entries', 'в списке нет позиций');
-    if (d.order === 'ranked' && entries.some((e) => e.entry_type === 'main' && e.rank === null)) throw bad('entries', 'у ранжированного списка место нужно каждой основной позиции');
+    if (!entries.some((e) => e.entry_type !== 'out')) throw bad('entries', 'в списке нет ни одной позиции в зачёт');
+    if (d.order === 'ranked' && entries.some((e) => e.entry_type !== 'hm' && e.rank === null)) throw bad('entries', 'у ранжированного списка место нужно каждой основной позиции');
     const numbering = ['down', 'countdown'].includes(d.numbering) ? d.numbering : null;
     return { ...d, numbering, list_scope: d.list_scope ?? 'general', title: d.title.trim(), author: d.kind === 'personal' ? d.author.trim() : null, entries };
   }
@@ -174,7 +177,7 @@ export function createStore(sql) {
     const details = new Map();
     for (const d of decisions) {
       for (const e of d.entries) {
-        if (e.work.manual || e.work.work_id) continue;
+        if (!e.work || e.work.manual || e.work.work_id) continue;
         const key = `${e.work.tmdb_type}:${e.work.tmdb_id}`;
         if (details.has(key)) continue;
         const [have] = await sql`select 1 from works where tmdb_type = ${e.work.tmdb_type} and tmdb_id = ${e.work.tmdb_id}`;
@@ -229,11 +232,11 @@ export function createStore(sql) {
 
         for (const [i, e] of norm.entries.entries()) {
           const src = d.entries[i];
-          const workId = await upsertWork(tx, d.category, src, details);
+          const workId = src.work ? await upsertWork(tx, d.category, src, details) : null;
           await tx`
             insert into list_entries (revision_id, position, entry_type, rank_from, rank_to, ranked, raw_title, season_number, work_id, match_status)
             values (${rev.id}, ${e.position}, ${e.entry_type}, ${e.rank_from}, ${e.rank_to}, ${e.ranked}, ${e.raw_title}, ${e.season_number}, ${workId}, 'confirmed')`;
-          const key = titleKey(e.raw_title);
+          const key = workId === null ? null : titleKey(e.raw_title);
           if (key) {
             await tx`insert into title_aliases (category, ranking_year, title_key, work_id)
                      values (${d.category}, ${d.ranking_year}, ${key}, ${workId})
