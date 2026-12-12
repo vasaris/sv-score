@@ -11,7 +11,11 @@ const RU = {
   skip: 'К рейтингу', series: 'Сериалы', film: 'Фильмы', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
   h1: { series: 'Сериалы года', film: 'Фильмы года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.',
   coverage: (l, g, early) => `${early ? 'Предварительный рейтинг' : 'Сводный рейтинг'} по ${l} ${form(l, 'списку', 'спискам', 'спискам')} ${g} ${form(g, 'издания', 'изданий', 'изданий')} и критиков.`,
-  mostlyEnglish: 'Пока преобладают англоязычные источники.', inRanking: (n) => `${plural(n, 'тайтл', 'тайтла', 'тайтлов')} в рейтинге`, excluded: (n) => `вне зачёта: ${n}`, mentionedMore: (n) => `ещё ${n} ${form(n, 'упомянут', 'упомянуты', 'упомянуты')}`,
+  mostlyEnglish: 'Пока преобладают англоязычные источники.',
+  statusWord: { forming: 'Выборка мала', preliminary: 'Предварительно', growing: 'Предварительно' }, inShort: (n) => `${n} в рейтинге`, updatedShort: (d) => `обновлено ${d}`,
+  about: 'О рейтинге', whoCounted: 'Чьи списки учтены', allSources: 'Все источники', toTop: 'К рейтингу ↑', pubsShort: (n) => `${n} изд.`,
+  found: (a, b, n) => `В рейтинге — ${a} из ${b}${n ? ` · Без очков — ${n}` : ''}`,
+  mShort: { 'mentions-v1': 'Взв. попадания' }, labelsShort: ['1-е', '2–3', '4–10', '11+', 'Без мест', 'Упом.'], inRanking: (n) => `${plural(n, 'тайтл', 'тайтла', 'тайтлов')} в рейтинге`, excluded: (n) => `вне зачёта: ${n}`, mentionedMore: (n) => `ещё ${n} ${form(n, 'упомянут', 'упомянуты', 'упомянуты')}`,
   updated: (d) => `Обновлено ${d}.`, methodology: 'Методика', sourcesPage: 'Источники', season: (n) => `${n}-й сезон`, since: (y) => `с ${y}`,
   lists: (n) => plural(n, 'список', 'списка', 'списков'), publications: (n) => plural(n, 'издание', 'издания', 'изданий'), titles: (n) => plural(n, 'тайтл', 'тайтла', 'тайтлов'),
   sourceJump: 'источники',
@@ -44,7 +48,11 @@ const EN = {
   skip: 'Skip to ranking', series: 'TV shows', film: 'Films', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
   h1: { series: 'TV shows of the year', film: 'Films of the year' }, subtitle: 'An aggregate of critics’ year-end lists.',
   coverage: (l, g, early) => `${early ? 'A preliminary ranking' : 'An aggregate ranking'} from ${l} ${l === 1 ? 'list' : 'lists'} by ${g} ${g === 1 ? 'publication or critic' : 'publications and critics'}.`,
-  mostlyEnglish: 'English-language sources dominate so far.', inRanking: (n) => `${n} ${n === 1 ? 'title' : 'titles'} ranked`, excluded: (n) => `out of scope: ${n}`, mentionedMore: (n) => `${n} more mentioned`,
+  mostlyEnglish: 'English-language sources dominate so far.',
+  statusWord: { forming: 'Early sample', preliminary: 'Preliminary', growing: 'Preliminary' }, inShort: (n) => `${n} ranked`, updatedShort: (d) => `updated ${d}`,
+  about: 'About', whoCounted: 'Whose lists are counted', allSources: 'All sources', toTop: 'Back to ranking ↑', pubsShort: (n) => `${n} pubs`,
+  found: (a, b, n) => `Ranked: ${a} of ${b}${n ? ` · No points: ${n}` : ''}`,
+  mShort: { 'mentions-v1': 'Wtd mentions' }, labelsShort: ['1st', '2–3', '4–10', '11+', 'Unranked', 'Mention'], inRanking: (n) => `${n} ${n === 1 ? 'title' : 'titles'} ranked`, excluded: (n) => `out of scope: ${n}`, mentionedMore: (n) => `${n} more mentioned`,
   updated: (d) => `Updated ${d}.`, methodology: 'Methodology', sourcesPage: 'Sources', season: (n) => `Season ${n}`, since: (y) => `since ${y}`,
   lists: (n) => `${n} ${n === 1 ? 'list' : 'lists'}`, publications: (n) => `${n} ${n === 1 ? 'publication' : 'publications'}`, titles: (n) => `${n} ${n === 1 ? 'title' : 'titles'}`,
   sourceJump: 'sources',
@@ -137,21 +145,27 @@ const catOf = (v) => {
 };
 const posText = (v) => (v.type === 'hm' ? T.pos.hm : v.rank === null ? T.pos.un(v.of) : Array.isArray(v.rank) ? T.pos.tie(v.rank[0], v.rank[1], v.of) : T.pos.rank(v.rank, v.of));
 const mark = (v) => h('span', { class: `mark ${catOf(v)}`, 'aria-hidden': 'true', title: `${v.source} · ${T.labels[CATS.indexOf(catOf(v))]}` });
+const voteGroups = (votes) => h('span', { class: 'vote-groups' }, CATS.map((c) => [c, votes.filter((v) => catOf(v) === c).length]).filter((x) => x[1])
+  .map(([c, n]) => h('span', { class: 'vg' }, h('span', { class: `mark ${c}` }), n)));
 const voteSummary = (votes) => CATS.map((c, i) => [votes.filter((v) => catOf(v) === c).length, T.labels[i]]).filter((x) => x[0]).map((x) => `${x[1]}: ${x[0]}`).join('; ');
 
 // ---------- каркас ----------
 
 const app = document.getElementById('app');
 const h1 = h('h1', { id: 'page-title' });
-const counts = h('p', { class: 'counts' });
-const subtitle = h('p', { class: 'subtitle' });
+const counts = h('div', { class: 'counts' });
+const aboutPanel = h('div', { class: 'about-panel', id: 'about', hidden: true });
+const aboutBtn = h('button', { type: 'button', class: 'about-btn', 'aria-expanded': 'false', 'aria-controls': 'about', onclick: () => {
+  aboutPanel.hidden = !aboutPanel.hidden;
+  aboutBtn.setAttribute('aria-expanded', String(!aboutPanel.hidden));
+} }, T.about);
 const tools = h('div', { class: 'tools' });
 const results = h('span', { class: 'results', 'aria-live': 'polite' });
 const content = h('div', { id: 'ranking', tabindex: '-1', 'aria-live': 'polite' });
 const mentions = h('section', { id: 'mentions', class: 'below', hidden: true });
 const sources = h('section', { id: 'sources', class: 'below', hidden: true });
 const search = h('input', { type: 'search', id: 'search', autocomplete: 'off', oninput: () => { state.query = search.value.trim().toLocaleLowerCase(); draw(); } });
-const methodSel = h('select', { id: 'method', onchange: () => { state.method = methodSel.value; load(); } }, METHODS.map((m) => h('option', { value: m }, T.m[m])));
+const methodSel = h('select', { id: 'method', onchange: () => { state.method = methodSel.value; load(); } }, METHODS.map((m) => h('option', { value: m }, matchMedia('(max-width: 700px)').matches && T.mShort[m] ? T.mShort[m] : T.m[m])));
 const sliceSel = h('select', { id: 'slice', onchange: () => { state.slice = sliceSel.value; syncUrl(); draw(); } }, SLICES.map((s) => h('option', { value: s }, T.s[s])));
 const langLink = h('a', { class: 'lang', hreflang: lang === 'ru' ? 'en' : 'ru', 'aria-label': T.otherLangLabel }, T.otherLang);
 const toastEl = h('div', { id: 'toast', role: 'status', hidden: true });
@@ -188,7 +202,7 @@ function frame() {
       h('label', { class: 'vh', for: 'slice' }, T.slice), sliceSel,
       h('div', { class: 'search-wrap' }, h('label', { class: 'vh', for: 'search' }, T.searchLabel), h('span', { class: 'search-icon', 'aria-hidden': 'true' }), search)),
     h('div', { class: 'legend-row' }, results,
-      h('div', { class: 'legend', role: 'group', 'aria-label': T.legend }, CATS.map((c, i) => h('span', { class: 'legend-item' }, h('span', { class: `mark ${c}`, 'aria-hidden': 'true' }), T.labels[i])))));
+      h('div', { class: 'legend', role: 'group', 'aria-label': T.legend }, CATS.map((c, i) => h('span', { class: 'legend-item' }, h('span', { class: `mark ${c}`, 'aria-hidden': 'true' }), h('span', { class: 'wide-only' }, T.labels[i]), h('span', { class: 'narrow-only' }, T.labelsShort[i]))))));
   app.replaceChildren(
     h('header', { class: 'top' }, h('div', { class: 'shell top-inner' },
       h('a', { class: 'brand', href: lang === 'ru' ? '/' : '/en/', 'aria-label': 'Streamingverse Score' }, brand()),
@@ -198,10 +212,11 @@ function frame() {
         h('a', { class: 'channel', href: 'https://t.me/streamingverse', rel: 'noopener', 'aria-label': 'Telegram @streamingverse' }, 'Telegram'),
         langLink))),
     h('main', { class: 'shell' },
-      h('section', { class: 'intro', 'aria-labelledby': 'page-title' }, h('div', {}, h1, subtitle), counts),
+      h('section', { class: 'intro', 'aria-labelledby': 'page-title' }, h('div', { class: 'intro-head' }, h1, aboutBtn), counts, aboutPanel),
       tools,
       content,
       mentions, sources,
+      h('p', { class: 'to-top' }, h('a', { href: '#ranking' }, T.toTop)),
       h('footer', { class: 'footer' },
         h('div', {}, h('h2', {}, T.methodHeading), h('p', {}, T.methodText),
           h('p', { class: 'footer-links' }, h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: `${pre}/sources/` }, T.sourcesPage), h('a', { href: `${pre}/methodology/#corrections` }, T.correctionsLink))),
@@ -217,18 +232,22 @@ const idOf = (r) => `t${r.work.id}`;
 
 function details(r) {
   const id = idOf(r);
+  const w = r.work;
+  const series = w.kind ? w.kind === 'series' : state.cat === 'series';
+  const alt = [w.title_original && w.title_original !== w.title ? w.title_original : null, lang === 'ru' && w.title_ru && w.title_ru !== w.title && w.title_ru !== w.title_original ? w.title_ru : null].filter(Boolean).join(' · ');
   return [
+    alt ? h('p', { class: 'detail-alt narrow-only' }, alt) : null,
     h('div', { class: 'detail-top' }, h('h3', {}, T.votesHead(new Set(r.votes.map((v) => v.group)).size, r.votes.length)),
       h('button', { type: 'button', class: 'copy', onclick: () => share(id) }, T.copy)),
     h('div', { class: 'detail-scroll', tabindex: r.votes.length > 10 ? '0' : null },
       h('table', { class: 'ballot-table' },
-        h('thead', {}, h('tr', {}, h('th', {}), T.th.map((x) => h('th', {}, x)))),
+        h('thead', {}, h('tr', {}, h('th', { class: 'c-mark' }), h('th', { class: 'c-src' }, T.th[0]), h('th', {}, T.th[1]), series ? h('th', { class: 'c-season' }, T.th[2]) : null, h('th', { class: 'c-pts' }, T.th[3]))),
         h('tbody', {}, r.votes.map((v) => {
           const href = safeUrl(v.url);
-          return h('tr', {}, h('td', {}, mark(v)),
-            h('td', {}, href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, v.source) : v.source),
+          return h('tr', {}, h('td', { class: 'c-mark' }, mark(v)),
+            h('td', { class: 'c-src' }, href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, v.source) : v.source),
             h('td', {}, posText(v), v.author ? h('span', { class: 'muted' }, ` · ${v.author}`) : null),
-            h('td', {}, v.season ?? '—'), h('td', {}, v.points > 0 ? num(v.points) : '—'));
+            series ? h('td', { class: 'c-season' }, v.season ?? '—') : null, h('td', { class: 'c-pts' }, v.points > 0 ? num(v.points) : '—'));
         })))),
   ];
 }
@@ -250,27 +269,29 @@ function row(r, { tied = false, mention = false, index = 0 } = {}) {
   const ruTitle = lang === 'ru' && w.language && w.language !== 'en' && w.title_ru && w.title_ru !== w.title && w.title_ru !== original ? w.title_ru : null;
   const seasons = [...new Set(r.votes.map((v) => v.season).filter((x) => Number.isInteger(x) && x > 1))].sort((a, b) => a - b);
   const when = seasons.length === 1 ? T.season(seasons[0]) : w.year && w.year < YEAR && w.kind === 'series' ? T.since(w.year) : w.year;
+  const where = w.countries?.length ? w.countries.slice(0, 3).join(', ') : null;
   const meta = [original, ruTitle, when, w.countries?.length ? w.countries.join(', ') : null].filter(Boolean).join(' · ');
+  const metaShort = [when, where, T.pubsShort(pubs)].filter(Boolean).join(' · ');
   const detail = h('div', { class: 'detail', id: `detail-${id}`, hidden: !isOpen }, isOpen ? details(r) : null);
   const placeholder = () => h('span', { class: 'poster missing', 'aria-hidden': 'true' });
   const poster = w.poster
     ? h('img', { class: 'poster', src: `${POSTER}${w.poster}`, alt: '', loading: 'lazy', decoding: 'async', width: 36, height: 54, onerror: (e) => e.target.replaceWith(placeholder()) })
     : placeholder();
   const btn = h('button', {
-    type: 'button', class: `row-toggle${r.votes.length > 36 ? ' dense' : ''}`, 'aria-expanded': String(isOpen), 'aria-controls': `detail-${id}`,
+    type: 'button', class: 'row-toggle', 'aria-expanded': String(isOpen), 'aria-controls': `detail-${id}`,
     'aria-label': `${mention ? '' : `${T.rank} ${r.place}. `}${w.title}. ${mention ? '' : `${num(r.score)} ${unit}. `}${T.publications(pubs)}. ${voteSummary(r.votes)}`,
     onclick: () => {
       const open = !state.open.has(id);
       if (open) state.open.add(id); else state.open.delete(id);
       btn.setAttribute('aria-expanded', String(open));
       detail.hidden = !open;
-      detail.replaceChildren(...(open ? details(r) : []));
+      detail.replaceChildren(...(open ? details(r).filter(Boolean) : []));
     },
   },
     h('span', { class: 'rank-no', 'aria-hidden': 'true' }, mention ? '' : r.place),
     poster,
-    h('span', { class: 'title-block' }, h('span', { class: 'title-name' }, w.title), meta ? h('span', { class: 'meta' }, meta) : null),
-    h('span', { class: 'vote-cell', 'aria-hidden': 'true' }, h('span', { class: 'vote-count' }, pubs), h('span', { class: 'votes' }, sorted.map(mark))),
+    h('span', { class: 'title-block' }, h('span', { class: 'title-name' }, w.title), meta ? h('span', { class: 'meta wide-only' }, meta) : null, h('span', { class: 'meta narrow-only' }, metaShort)),
+    h('span', { class: 'vote-cell', 'aria-hidden': 'true' }, h('span', { class: 'vote-count' }, pubs), h('span', { class: 'votes' }, sorted.map(mark)), voteGroups(sorted)),
     h('span', { class: 'score-num', 'aria-hidden': 'true' }, mention && r.score === 0 ? '—' : num(r.score)),
     h('span', { class: 'chevron', 'aria-hidden': 'true' }));
   return h('article', { class: `entry${tied ? ' tied' : ''}`, id }, btn, detail);
@@ -302,16 +323,24 @@ function head(data) {
   search.placeholder = T.searchPh[state.cat];
   tools.hidden = !data;
   counts.hidden = !data;
-  if (!data) { subtitle.textContent = T.subtitle; return; }
-  const cell = (label) => { const [n, ...words] = label.split(' '); return h('span', {}, h('strong', {}, n), ` ${words.join(' ')}`); };
+  aboutBtn.hidden = !data;
+  if (!data) { aboutPanel.hidden = true; aboutBtn.setAttribute('aria-expanded', 'false'); return; }
   const inRanking = data.rows.filter((r) => r.score > 0).length;
   const onlyMentioned = data.rows.length - inRanking;
-  counts.replaceChildren(cell(T.lists(data.lists)), cell(T.publications(data.groups)), cell(T.inRanking(inRanking)),
-    onlyMentioned > 0 ? h('span', { class: 'counts-more' }, T.mentionedMore(onlyMentioned)) : null, h('a', { href: '#sources' }, T.sourceJump));
   const when = new Date(data.generated_at).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const english = data.sources.filter((s) => s.language === 'en' && s.lists.some((l) => l.counted)).length;
-  const early = data.maturity !== 'broad';
-  subtitle.textContent = [T.coverage(data.lists, data.groups, early), data.groups > 0 && english / data.groups > 0.7 ? T.mostlyEnglish : null, T.updated(when)].filter(Boolean).join(' ');
+  const word = T.statusWord[data.maturity];
+  const strongNum = (label) => { const [n, ...words] = label.split(' '); return [h('strong', {}, n), ` ${words.join(' ')}`]; };
+  const dot = () => h('span', { class: 'dot', 'aria-hidden': 'true' }, ' · ');
+  counts.replaceChildren(
+    h('p', { class: 'counts-main' }, word ? [h('strong', { class: 'status-word' }, word), dot()] : null, strongNum(T.lists(data.lists)), dot(), strongNum(T.publications(data.groups))),
+    h('p', { class: 'counts-sub' }, T.inShort(inRanking), onlyMentioned > 0 ? [dot(), h('a', { href: '#mentions' }, T.mentionedMore(onlyMentioned))] : null,
+      h('span', { class: 'wide-only' }, dot(), T.updatedShort(when))));
+  aboutPanel.replaceChildren(
+    h('p', {}, [T.coverage(data.lists, data.groups, data.maturity !== 'broad'), data.groups > 0 && english / data.groups > 0.7 ? T.mostlyEnglish : null, T.notice[data.maturity] ?? null].filter(Boolean).join(' ')),
+    h('p', {}, T.updated(when)),
+    h('p', { class: 'about-links' }, h('a', { href: `${pre}/methodology/` }, T.methodology), h('a', { href: '#sources' }, T.whoCounted), h('a', { href: `${pre}/sources/` }, T.allSources),
+      h('a', { href: 'https://t.me/streamingverse', rel: 'noopener' }, 'Telegram')));
 }
 
 function draw() {
@@ -321,9 +350,14 @@ function draw() {
   const scored = data.rows.filter((r) => r.score > 0);
   const hmOnly = data.rows.filter((r) => r.score === 0);
   const visible = scored.filter((r) => matches(r.work));
-  results.textContent = visible.length === scored.length ? T.notice[data.maturity] ?? '' : T.results(visible.length, scored.length);
+  const ms = hmOnly.filter((r) => matches(r.work));
+  const filtering = state.slice !== 'all' || state.query !== '';
+  results.textContent = filtering ? T.found(visible.length, scored.length, state.query ? ms.length : 0) : '';
+  results.hidden = !filtering;
 
-  if (visible.length === 0) content.replaceChildren(status('empty'));
+  // Совпадение есть только среди тайтлов без очков: пустую заглушку не показываем, блок ниже поднимается к поиску.
+  if (visible.length === 0 && ms.length > 0) content.replaceChildren();
+  else if (visible.length === 0) content.replaceChildren(status('empty'));
   else {
     const size = new Map();
     for (const r of scored) size.set(r.place, (size.get(r.place) ?? 0) + 1);
@@ -340,7 +374,6 @@ function draw() {
     content.replaceChildren(ledger);
   }
 
-  const ms = hmOnly.filter((r) => matches(r.work));
   mentions.hidden = ms.length === 0;
   mentions.replaceChildren(...(ms.length ? [h('h2', {}, `${T.mentionsTitle} · ${ms.length}`), h('p', { class: 'subtext' }, T.mentionsSub),
     h('div', { class: 'ledger' }, colhead(), ms.map((r, i) => row(r, { mention: true, index: i })))] : []));
@@ -359,7 +392,7 @@ function draw() {
 function showStatus(kind) {
   state.data = null;
   head(null);
-  results.textContent = '';
+  results.textContent = ''; results.hidden = true;
   mentions.hidden = true;
   sources.hidden = true;
   content.replaceChildren(status(kind));
