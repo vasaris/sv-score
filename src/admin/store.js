@@ -221,7 +221,11 @@ export function createStore(sql) {
           insert into list_revisions (list_id, rank_type, declared_size, content_hash, extraction_version, checks, origin, draft_id)
           values (${list.id}, ${norm.rank_type}, ${null}, ${draft.content_hash}, ${`draft:${draft.id}`},
                   ${sql.json(d.checks ?? {})}, ${draft.origin}, ${draft.id})
+          on conflict (list_id, content_hash, extraction_version) do update
+            set rank_type = excluded.rank_type, checks = excluded.checks, origin = excluded.origin
           returning id`;
+        // Тот же черновик подтверждают повторно (список сняли с зачёта и вернули с правками): позиции пишем заново.
+        await tx`delete from list_entries where revision_id = ${rev.id}`;
 
         for (const [i, e] of norm.entries.entries()) {
           const src = d.entries[i];

@@ -166,11 +166,27 @@ test('закрытая часть на настоящей базе: импорт
     const [back] = await sql`select status, current_revision, (select max(id) from list_revisions) as latest from lists where id = ${listId}`;
     assert.deepEqual([back.status, back.current_revision], ['approved', back.latest]);
     assert.equal((await (await fetch(`${base}/api/rankings/2026/series`)).json()).rows.length, 6, 'возвращённый — возвращается');
+
+    // сняли, разобрали ту же страницу заново и подтвердили тот же черновик с правкой: это не конфликт, позиции переписаны
+    assert.equal((await call('POST', `/admin/api/lists/${listId}/withdraw`, {})).status, 200);
+    const imp3 = await call('POST', '/admin/api/drafts', { url: 'https://weekly.example/tv/best-tv-shows-2026/' });
+    assert.deepEqual([imp3.body.id, imp3.body.duplicate], [imp2.body.id, false], 'снятый список возвращает свой черновик в очередь');
+    const trimmed = { lists: [{ ...again.lists[0], entries: again.lists[0].entries.slice(0, 4) }] };
+    const ok3 = await call('POST', `/admin/api/drafts/${imp3.body.id}/approve`, trimmed);
+    assert.equal(ok3.status, 200, JSON.stringify(ok3.body));
+    assert.equal((await sql`select count(*)::int as n from list_revisions`)[0].n, 2, 'ревизия та же, не третья');
+    const [cur] = await sql`select current_revision from lists where id = ${listId}`;
+    assert.equal((await sql`select count(*)::int as n from list_entries where revision_id = ${cur.current_revision}`)[0].n, 4, 'позиции ревизии переписаны');
+    // возвращаем полный состав для проверок ниже
+    assert.equal((await call('POST', `/admin/api/lists/${listId}/withdraw`, {})).status, 200);
+    const imp4 = await call('POST', '/admin/api/drafts', { url: 'https://weekly.example/tv/best-tv-shows-2026/' });
+    assert.equal((await call('POST', `/admin/api/drafts/${imp4.body.id}/approve`, again)).status, 200);
+    assert.equal((await (await fetch(`${base}/api/rankings/2026/series`)).json()).rows.length, 6);
     assert.deepEqual((await call('POST', '/admin/api/recount', {})).body, { ok: true, recounted: 1, recount_failed: 0 });
     const [{ n: snaps }] = await sql`select count(*)::int as n from ranking_snapshots`;
-    assert.equal(snaps, 15, 'пять пересчётов по три методики; старые снимки не удаляются');
+    assert.equal(snaps, 27, 'девять пересчётов по три методики; старые снимки не удаляются');
     assert.equal((await sql`select count(*)::int as n from ranking_current`)[0].n, 3);
-    assert.deepEqual((await sql`select action from audit_log order by id`).map((r) => r.action), ['draft_rejected', 'list_approved', 'list_approved', 'list_withdrawn', 'list_restored']);
+    assert.deepEqual((await sql`select action from audit_log order by id`).map((r) => r.action), ['draft_rejected', 'list_approved', 'list_approved', 'list_withdrawn', 'list_restored', 'list_withdrawn', 'list_approved', 'list_withdrawn', 'list_approved']);
 
     // материал со снятым списком можно разобрать заново; пока список в зачёте — нельзя
     assert.equal((await call('POST', '/admin/api/drafts', { url: 'https://weekly.example/tv/best-tv-shows-2026/' })).body.duplicate, true);
