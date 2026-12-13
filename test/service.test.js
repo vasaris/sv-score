@@ -105,11 +105,8 @@ test('публичный сайт: две языковые версии, ста�
     assert.match(filmHtml, new RegExp(`og:image" content="https://${host}/og-film-ru\\.png"`));
     assert.match(await (await fetch(`${base}/en/film/`)).text(), /og-film-en\.png/);
     assert.equal((await fetch(`${base}/film`, { redirect: 'manual' })).headers.get('location'), '/film/');
-    const animeHtml = await (await fetch(`${base}/anime/`)).text();
-    assert.match(animeHtml, new RegExp(`og:image" content="https://${host}/og-anime-ru\\.png"`));
-    assert.match(await (await fetch(`${base}/en/anime/`)).text(), /og-anime-en\.png/);
-    assert.equal((await fetch(`${base}/anime`, { redirect: 'manual' })).headers.get('location'), '/anime/');
-    for (const p of ['/og-ru.png', '/og-en.png', '/og-film-ru.png', '/og-film-en.png', '/og-anime-ru.png', '/og-anime-en.png', '/favicon.svg', '/favicon.png', '/avatar.png', '/apple-touch-icon.png', '/sources.js', '/nav.js']) assert.equal((await fetch(base + p)).status, 200, p);
+    for (const p of ['/og-ru.png', '/og-en.png', '/og-film-ru.png', '/og-film-en.png', '/favicon.svg', '/favicon.png', '/avatar.png', '/apple-touch-icon.png', '/sources.js']) assert.equal((await fetch(base + p)).status, 200, p);
+    for (const p of ['/anime/', '/en/anime/', '/og-anime-ru.png', '/nav.js']) assert.equal((await fetch(base + p)).status, 404, p);
     assert.match((await fetch(`${base}/site.js`)).headers.get('content-type'), /javascript/);
     assert.equal((await fetch(`${base}/site.css`)).headers.get('cache-control'), 'public, max-age=300');
     assert.match(await (await fetch(`${base}/fonts.css`)).text(), /font-family: Inter/);

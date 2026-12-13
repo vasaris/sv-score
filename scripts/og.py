@@ -92,7 +92,5 @@ def main():
     og(avatar, 'og-en.png', 'Best of', '2026', 'TV and film picks from critics')
     og(avatar, 'og-film-ru.png', 'Фильмы года', '2026', 'Сводный рейтинг по спискам критиков')
     og(avatar, 'og-film-en.png', 'Films of', '2026', 'An aggregate of critics’ year-end lists')
-    og(avatar, 'og-anime-ru.png', 'Аниме года', '2026', 'Сводный рейтинг по спискам критиков')
-    og(avatar, 'og-anime-en.png', 'Anime of', '2026', 'An aggregate of critics’ year-end lists')
 
 main()

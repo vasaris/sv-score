@@ -3,9 +3,9 @@
 const lang = document.documentElement.lang === 'en' ? 'en' : 'ru';
 const YEAR = 2026;
 const T = lang === 'ru'
-  ? { cats: { series: 'Сериалы', film: 'Фильмы', anime: 'Аниме' }, th: ['Издание', 'Список', 'Позиций', 'Тип', 'В зачёте', 'Сверен'], byIndex: 'по указателю', byOriginal: 'с оригиналом', ranked: 'с местами', unranked: 'без мест', mentions: 'упоминания', marks: 'только отметки', yes: 'да', no: 'нет, учтён редакционный список', notCounted: 'не в зачёте: учтён редакционный список',
+  ? { cats: { series: 'Сериалы', film: 'Фильмы' }, th: ['Издание', 'Список', 'Позиций', 'Тип', 'В зачёте', 'Сверен'], byIndex: 'по указателю', byOriginal: 'с оригиналом', ranked: 'с местами', unranked: 'без мест', mentions: 'упоминания', marks: 'только отметки', yes: 'да', no: 'нет, учтён редакционный список', notCounted: 'не в зачёте: учтён редакционный список',
       none: 'Списков пока нет.', error: 'Не удалось загрузить список источников. Обновите страницу.', total: (l, p) => `Списков: ${l}, изданий: ${p}.` }
-  : { cats: { series: 'TV shows', film: 'Films', anime: 'Anime' }, th: ['Publication', 'List', 'Entries', 'Type', 'Counted', 'Checked'], byIndex: 'via index', byOriginal: 'against the original', ranked: 'ranked', unranked: 'unranked', mentions: 'mentions', marks: 'marks only', yes: 'yes', no: 'no, the editorial list is counted', notCounted: 'not counted: the editorial list is',
+  : { cats: { series: 'TV shows', film: 'Films' }, th: ['Publication', 'List', 'Entries', 'Type', 'Counted', 'Checked'], byIndex: 'via index', byOriginal: 'against the original', ranked: 'ranked', unranked: 'unranked', mentions: 'mentions', marks: 'marks only', yes: 'yes', no: 'no, the editorial list is counted', notCounted: 'not counted: the editorial list is',
       none: 'No lists yet.', error: 'Could not load the sources. Reload the page.', total: (l, p) => `${l} lists from ${p} publications.` };
 
 function h(tag, attrs = {}, ...children) {
@@ -41,8 +41,8 @@ function section(cat, data) {
 const app = document.getElementById('sources-app');
 app.replaceChildren(h('p', { class: 'muted' }, lang === 'ru' ? 'Загружаем списки…' : 'Loading the lists…'));
 try {
-  const [series, film, anime] = await Promise.all([get('series'), get('film'), get('anime')]);
-  app.replaceChildren(...section('series', series), ...section('film', film), ...(anime && anime.groups >= 10 ? section('anime', anime) : []));
+  const [series, film] = await Promise.all([get('series'), get('film')]);
+  app.replaceChildren(...section('series', series), ...section('film', film));
 } catch {
   app.replaceChildren(h('p', {}, T.error));
 }

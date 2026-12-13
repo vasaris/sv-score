@@ -69,7 +69,7 @@ export function checkList(list, page, extraction) {
 
   set('rank_type_consistent', list.rank_type === list.declared_rank_type,
     list.rank_type === list.declared_rank_type ? null : `модель: ${list.declared_rank_type}, по местам: ${list.rank_type}`);
-  set('category_known', list.category !== 'other', list.category === 'other' ? 'категория не фильм, не сериал и не аниме' : null);
+  set('category_known', list.category !== 'other', list.category === 'other' ? 'категория не фильм и не сериал' : null);
   set('year_known', list.ranking_year !== null, list.ranking_year === null ? 'год рейтинга не найден' : null);
   set('author_known', list.kind === 'editorial' || list.author !== null, 'личный список без автора');
   if (checks.author_known.ok) delete checks.author_known.detail;

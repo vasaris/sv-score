@@ -60,16 +60,6 @@ export function inWindow(work, rankingYear) {
  *           cache?: Map<string, Promise<object>> }} deps
  */
 export async function matchEntry(entry, list, deps) {
-  if (list.category === 'anime') {
-    // Список аниме: чаще сериал, иногда фильм. Сначала подтверждённые названия раздела, затем поиск сериала, затем фильма.
-    const k = titleKey(stripSeason(entry.raw_title));
-    const known = k.length > 0 && deps.alias ? await deps.alias('anime', k, list.ranking_year) : null;
-    if (known) return { status: 'auto', via: 'alias', work: known, candidates: [] };
-    const asSeries = await matchEntry(entry, { ...list, category: 'series' }, deps);
-    if (asSeries.status !== 'unmatched') return asSeries;
-    const asFilm = await matchEntry(entry, { ...list, category: 'film' }, deps);
-    return asFilm.status !== 'unmatched' ? asFilm : asSeries;
-  }
   if (list.category !== 'film' && list.category !== 'series') return { status: 'unmatched', reason: 'category', candidates: [] };
   const title = list.category === 'series' ? stripSeason(entry.raw_title) : String(entry.raw_title);
   const key = titleKey(title);

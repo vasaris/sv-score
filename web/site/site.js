@@ -4,16 +4,14 @@ const lang = document.documentElement.lang === 'en' ? 'en' : 'ru';
 const YEAR = 2026;
 const POSTER = 'https://image.tmdb.org/t/p/w154';
 const METHODS = ['streamingverse-v1.0', 'mentions-v1', 'dftv-2026'];
-const SECTIONS = ['series', 'film', 'anime'];
-const ANIME_MIN = 10;
-// В разделе аниме срезы свои: сериалы и фильмы стоят в одном рейтинге.
-const slicesFor = (cat) => (cat === 'anime' ? ['all', 'tv', 'movie'] : ['all', 'foreign', 'anime', 'doc']);
-const inSlice = (w, sl) => sl === 'all' || (sl === 'foreign' && w.language && w.language !== 'en') || (sl === 'anime' && w.anime) || (sl === 'doc' && w.documentary) || (sl === 'tv' && w.kind === 'series') || (sl === 'movie' && w.kind === 'film');
+const SECTIONS = ['series', 'film'];
+const slicesFor = () => ['all', 'foreign', 'anime', 'doc'];
+const inSlice = (w, sl) => sl === 'all' || (sl === 'foreign' && w.language && w.language !== 'en') || (sl === 'anime' && w.anime) || (sl === 'doc' && w.documentary);
 const CATS = ['first', 'top', 'mid', 'low', 'unranked', 'hm'];
 
 const RU = {
-  skip: 'К рейтингу', contact: 'Написать', contactLabel: 'Написать автору в Telegram: @vasaris', more: 'Ещё', moreTitle: 'Книги, музыка, игры: чужие сводки', moreFooter: 'Книги, музыка, игры', series: 'Сериалы', film: 'Фильмы', anime: 'Аниме', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
-  h1: { series: 'Сериалы года', film: 'Фильмы года', anime: 'Аниме года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.',
+  skip: 'К рейтингу', contact: 'Написать', contactLabel: 'Написать автору в Telegram: @vasaris', more: 'Ещё', moreTitle: 'Книги, музыка, игры: чужие сводки', moreFooter: 'Книги, музыка, игры', series: 'Сериалы', film: 'Фильмы', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
+  h1: { series: 'Сериалы года', film: 'Фильмы года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.',
   coverage: (l, g, early) => `${early ? 'Предварительный рейтинг' : 'Сводный рейтинг'} по ${l} ${form(l, 'списку', 'спискам', 'спискам')} ${g} ${form(g, 'издания', 'изданий', 'изданий')} и критиков.`,
   mostlyEnglish: 'Пока преобладают англоязычные источники.',
   statusWord: { forming: 'Выборка мала', preliminary: 'Предварительно', growing: 'Предварительно' }, inShort: (n) => `${n} в рейтинге`, updatedShort: (d) => `обновлено ${d}`,
@@ -28,8 +26,8 @@ const RU = {
   sourceJump: 'источники',
   notice: { forming: 'Выборка пока мала: до 10 изданий места мало что значат.', preliminary: 'Рейтинг предварительный: списков ещё немного, места будут меняться.', growing: 'Выборка растёт: места ещё меняются с каждым новым списком.' },
   method: 'Методика', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Взвешенные попадания', 'dftv-2026': 'Линейная шкала' },
-  slice: 'Срез', s: { all: 'Все', foreign: 'Неанглоязычные', anime: 'Аниме', doc: 'Документальные', tv: 'Сериалы', movie: 'Фильмы' },
-  searchLabel: 'Поиск', searchPh: { series: 'Название сериала', film: 'Название фильма', anime: 'Название аниме' },
+  slice: 'Срез', s: { all: 'Все', foreign: 'Неанглоязычные', anime: 'Аниме', doc: 'Документальные' },
+  searchLabel: 'Поиск', searchPh: { series: 'Название сериала', film: 'Название фильма' },
   ranking: 'Рейтинг', results: (a, b) => `Показано ${a} из ${b}`, legend: 'Как издание оценило тайтл',
   labels: ['1-е место', '2–3-е', '4–10-е', '11-е и ниже', 'список без мест', 'упоминание'],
   colTitle: 'Тайтл', colVotes: 'Издания', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Попадания', 'dftv-2026': 'Очки' },
@@ -47,14 +45,13 @@ const RU = {
     error: ['Не удалось загрузить рейтинг', 'Повторите попытку.', 'Повторить'],
     film: ['Списков фильмов пока нет', 'Рейтинг появится, когда будет добавлен первый список.', 'К сериалам'],
     series: ['Списков сериалов пока нет', 'Рейтинг появится, когда будет добавлен первый список.', null],
-    anime: ['Списков аниме пока нет', 'Профильные итоги выходят позже остальных: в конце декабря и в январе. Рейтинг появится с первым списком.', 'К сериалам'],
     empty: ['Ничего не найдено', 'Попробуйте другой запрос или срез.', 'Сбросить фильтры'],
     loading: 'Загрузка рейтинга',
   },
 };
 const EN = {
-  skip: 'Skip to ranking', contact: 'Contact', contactLabel: 'Message the author on Telegram: @vasaris', more: 'More', moreTitle: 'Books, music, games: aggregates elsewhere', moreFooter: 'Books, music, games', series: 'TV shows', film: 'Films', anime: 'Anime', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
-  h1: { series: 'TV shows of the year', film: 'Films of the year', anime: 'Anime of the year' }, subtitle: 'An aggregate of critics’ year-end lists.',
+  skip: 'Skip to ranking', contact: 'Contact', contactLabel: 'Message the author on Telegram: @vasaris', more: 'More', moreTitle: 'Books, music, games: aggregates elsewhere', moreFooter: 'Books, music, games', series: 'TV shows', film: 'Films', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
+  h1: { series: 'TV shows of the year', film: 'Films of the year' }, subtitle: 'An aggregate of critics’ year-end lists.',
   coverage: (l, g, early) => `${early ? 'A preliminary ranking' : 'An aggregate ranking'} from ${l} ${l === 1 ? 'list' : 'lists'} by ${g} ${g === 1 ? 'publication or critic' : 'publications and critics'}.`,
   mostlyEnglish: 'English-language sources dominate so far.',
   statusWord: { forming: 'Early sample', preliminary: 'Preliminary', growing: 'Preliminary' }, inShort: (n) => `${n} ranked`, updatedShort: (d) => `updated ${d}`,
@@ -69,8 +66,8 @@ const EN = {
   sourceJump: 'sources',
   notice: { forming: 'Early sample: rankings are unstable with fewer than 10 publications.', preliminary: 'Preliminary ranking: there are few lists yet and places will move.', growing: 'The sample is growing: places still move with every new list.' },
   method: 'Scoring method', m: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Weighted mentions', 'dftv-2026': 'Linear scale' },
-  slice: 'Filter', s: { all: 'All', foreign: 'Non-English', anime: 'Anime', doc: 'Documentaries', tv: 'Series', movie: 'Films' },
-  searchLabel: 'Search', searchPh: { series: 'Search TV shows', film: 'Search films', anime: 'Search anime' },
+  slice: 'Filter', s: { all: 'All', foreign: 'Non-English', anime: 'Anime', doc: 'Documentaries' },
+  searchLabel: 'Search', searchPh: { series: 'Search TV shows', film: 'Search films' },
   ranking: 'Ranking', results: (a, b) => `Showing ${a} of ${b}`, legend: 'How a publication rated the title',
   labels: ['1st place', '2nd–3rd', '4th–10th', '11th and below', 'unranked list', 'mention'],
   colTitle: 'Title', colVotes: 'Publications', colScore: { 'streamingverse-v1.0': 'Score', 'mentions-v1': 'Mentions', 'dftv-2026': 'Points' },
@@ -88,7 +85,6 @@ const EN = {
     error: ['Could not load ranking', 'Please try again.', 'Retry'],
     film: ['No film lists yet', 'The ranking will appear after the first list is added.', 'View TV shows'],
     series: ['No TV lists yet', 'The ranking will appear after the first list is added.', null],
-    anime: ['No anime lists yet', 'Anime year-end lists come out later than the rest, in late December and January. The ranking will appear with the first list.', 'View TV shows'],
     empty: ['No results', 'Try a different query or filter.', 'Clear filters'],
     loading: 'Loading ranking',
   },
@@ -133,7 +129,6 @@ const state = {
   query: '',
   open: new Set(),
   data: null,
-  animeOpen: false,
 };
 if (slicesFor(state.cat).includes(qs.get('f'))) state.slice = qs.get('f');
 function query() {
@@ -217,8 +212,7 @@ function frame() {
   const brand = () => [h('img', { class: 'brand-avatar', src: '/avatar.png', alt: '', width: 28, height: 28 }), h('span', {}, h('span', { class: 'brand-name' }, 'streamingverse'), h('span', { class: 'brand-score' }, '/score'))];
   const sec = (cat) => {
     sectionInputs[cat] = h('input', { type: 'radio', name: 'section', value: cat, checked: state.cat === cat, onchange: () => setSection(cat) });
-    // Вкладка аниме скрыта, пока в разделе меньше ANIME_MIN изданий; по прямому адресу раздел открыт всегда.
-    return h('label', { hidden: cat === 'anime' && state.cat !== 'anime' && !state.animeOpen, 'data-cat': cat }, sectionInputs[cat], T[cat]);
+    return h('label', {}, sectionInputs[cat], T[cat]);
   };
   methodSel.value = state.method;
   fillSlices();
@@ -341,7 +335,7 @@ function status(kind) {
       Array.from({ length: 4 }, () => h('div', { class: 'skeleton-row' }, h('i'), h('b'), h('span'))));
   }
   const [title, text, action] = T.status[kind];
-  const act = { error: load, film: () => { setSection('series'); }, anime: () => { setSection('series'); }, empty: () => { state.slice = 'all'; state.query = ''; search.value = ''; sliceSel.value = 'all'; syncUrl(); draw(); search.focus(); } }[kind];
+  const act = { error: load, film: () => { setSection('series'); }, empty: () => { state.slice = 'all'; state.query = ''; search.value = ''; sliceSel.value = 'all'; syncUrl(); draw(); search.focus(); } }[kind];
   return h('div', { class: 'status' }, h('h2', {}, title), h('p', {}, text), action && act ? h('button', { class: 'outline', type: 'button', onclick: act }, action) : null);
 }
 
@@ -478,11 +472,4 @@ async function load() {
 
 frame();
 load().then(openFromHash);
-fetch('/api/rankings', { headers: { accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).then((d) => {
-  const a = d?.rankings?.find((r) => r.year === YEAR && r.category === 'anime' && r.method === METHODS[0]);
-  if (!a || a.groups < ANIME_MIN) return;
-  state.animeOpen = true;
-  const tab = document.querySelector('.sections label[data-cat="anime"]');
-  if (tab) tab.hidden = false;
-}).catch(() => {});
 window.addEventListener('hashchange', openFromHash);
