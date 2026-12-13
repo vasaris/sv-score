@@ -306,3 +306,9 @@ span.poster.missing { border: 1px dashed #A9AFBA; background: #EEF0F3; }
 .sections a[aria-current] { color: var(--ink); border-color: var(--accent); }
 .sections a { align-self: stretch; }
 .top-links a { white-space: nowrap; }
+/* Планшетная ширина: шапка не помещается целиком — остаются контакт и язык, «Методика» и «Источники» есть в подвале. */
+@media (min-width: 701px) and (max-width: 900px) {
+  .top-inner { grid-template-columns: auto 1fr auto; gap: 16px; }
+  .sections { justify-content: center; }
+  .top-links a:not(.lang):not([href^="https://t.me"]) { display: none; }
+}

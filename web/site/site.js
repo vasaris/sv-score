@@ -11,7 +11,7 @@ const IMPORTS = ['top10', 'top50', 'rated', 'all'];
 const CATS = ['first', 'top', 'mid', 'low', 'unranked', 'hm'];
 
 const RU = {
-  skip: 'К рейтингу', contact: 'Написать', contactLabel: 'Написать автору в Telegram: @vasaris', more: 'Ещё', moreTitle: 'Книги, музыка, игры: чужие сводки', moreFooter: 'Книги, музыка, игры', series: 'Сериалы', film: 'Фильмы', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
+  skip: 'К рейтингу', contact: 'Написать автору', contactLabel: 'Написать автору в Telegram: @vasaris', more: 'Ещё', moreTitle: 'Книги, музыка, игры: чужие сводки', moreFooter: 'Книги, музыка, игры', series: 'Сериалы', film: 'Фильмы', section: 'Раздел', otherLang: 'EN', otherLangLabel: 'Switch to English',
   h1: { series: 'Сериалы года', film: 'Фильмы года' }, subtitle: 'Сводный рейтинг по итоговым спискам критиков.',
   coverage: (l, g, early) => `${early ? 'Предварительный рейтинг' : 'Сводный рейтинг'} по ${l} ${form(l, 'списку', 'спискам', 'спискам')} ${g} ${form(g, 'издания', 'изданий', 'изданий')} и критиков.`,
   mostlyEnglish: 'Пока преобладают англоязычные источники.',
@@ -52,7 +52,7 @@ const RU = {
   },
 };
 const EN = {
-  skip: 'Skip to ranking', contact: 'Contact', contactLabel: 'Message the author on Telegram: @vasaris', more: 'More', moreTitle: 'Books, music, games: aggregates elsewhere', moreFooter: 'Books, music, games', series: 'TV shows', film: 'Films', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
+  skip: 'Skip to ranking', contact: 'Contact the author', contactLabel: 'Message the author on Telegram: @vasaris', more: 'More', moreTitle: 'Books, music, games: aggregates elsewhere', moreFooter: 'Books, music, games', series: 'TV shows', film: 'Films', section: 'Section', otherLang: 'RU', otherLangLabel: 'Переключить на русский',
   h1: { series: 'TV shows of the year', film: 'Films of the year' }, subtitle: 'An aggregate of critics’ year-end lists.',
   coverage: (l, g, early) => `${early ? 'A preliminary ranking' : 'An aggregate ranking'} from ${l} ${l === 1 ? 'list' : 'lists'} by ${g} ${g === 1 ? 'publication or critic' : 'publications and critics'}.`,
   mostlyEnglish: 'English-language sources dominate so far.',
