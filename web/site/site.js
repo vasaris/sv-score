@@ -7,6 +7,7 @@ const METHODS = ['streamingverse-v1.0', 'mentions-v1', 'dftv-2026'];
 const SECTIONS = ['series', 'film'];
 const slicesFor = () => ['all', 'foreign', 'anime', 'doc'];
 const inSlice = (w, sl) => sl === 'all' || (sl === 'foreign' && w.language && w.language !== 'en') || (sl === 'anime' && w.anime) || (sl === 'doc' && w.documentary);
+const IMPORTS = ['top10', 'top50', 'rated', 'all'];
 const CATS = ['first', 'top', 'mid', 'low', 'unranked', 'hm'];
 
 const RU = {
@@ -17,6 +18,7 @@ const RU = {
   statusWord: { forming: 'Выборка мала', preliminary: 'Предварительно', growing: 'Предварительно' }, inShort: (n) => `${n} в рейтинге`, updatedShort: (d) => `обновлено ${d}`,
   splitTitle: (n) => `Очки списка поделены на ${n}: столько личных списков этого издания в зачёте`, byIndex: 'по указателю', byIndexTitle: 'Список внесён по указателю Year-End Lists, с оригиналом пока не сверен',
   ofTotal: (n) => ` из ${n}`, legendLead: 'Сколько изданий назвали тайтл и как высоко поставили:',
+  importLead: 'Добавить в epishelf:', importTitle: 'Открыть трекер epishelf в Telegram и добавить эти тайтлы к себе списком', imp: { top10: 'топ-10', top50: 'топ-50', rated: 'весь рейтинг', all: 'рейтинг + упоминания' },
   track: 'Отслеживать в epishelf', trackTitle: 'Открыть карточку в трекере epishelf (Telegram) и добавить к себе',
   about: 'О рейтинге', whoCounted: 'Чьи списки учтены', allSources: 'Все источники', toTop: 'К рейтингу ↑', pubsShort: (n) => `${n} изд.`, mentionsShort: (n) => `упом.: ${n}`, plusMentions: (n) => `+ упом.: ${n}`,
   found: (a, b, n) => `В рейтинге — ${a} из ${b}${n ? ` · Без очков — ${n}` : ''}`,
@@ -57,6 +59,7 @@ const EN = {
   statusWord: { forming: 'Early sample', preliminary: 'Preliminary', growing: 'Preliminary' }, inShort: (n) => `${n} ranked`, updatedShort: (d) => `updated ${d}`,
   splitTitle: (n) => `List points divided by ${n}: that many individual lists from this publication are counted`, byIndex: 'via index', byIndexTitle: 'Entered from the Year-End Lists index, not yet checked against the original',
   ofTotal: (n) => ` of ${n}`, legendLead: 'How many publications named the title, and how high:',
+  importLead: 'Add to epishelf:', importTitle: 'Open the epishelf tracker in Telegram and add these titles to your list in one go', imp: { top10: 'top 10', top50: 'top 50', rated: 'full ranking', all: 'ranking + mentions' },
   track: 'Track in epishelf', trackTitle: 'Open the title in the epishelf tracker (Telegram) and add it to your list',
   about: 'About', whoCounted: 'Whose lists are counted', allSources: 'All sources', toTop: 'Back to ranking ↑', pubsShort: (n) => `${n} pubs`, mentionsShort: (n) => `mentions: ${n}`, plusMentions: (n) => `+ mentions: ${n}`,
   found: (a, b, n) => `Ranked: ${a} of ${b}${n ? ` · No points: ${n}` : ''}`,
@@ -364,7 +367,10 @@ function head(data) {
   counts.replaceChildren(
     h('p', { class: 'counts-main' }, word ? [h('strong', { class: 'status-word' }, word), dot()] : null, strongNum(T.lists(data.lists)), dot(), strongNum(T.publications(data.groups))),
     h('p', { class: 'counts-sub' }, T.inShort(inRanking), onlyMentioned > 0 ? [dot(), h('a', { href: '#mentions' }, T.mentionedMore(onlyMentioned))] : null,
-      h('span', { class: 'wide-only' }, dot(), T.updatedShort(when))));
+      h('span', { class: 'wide-only' }, dot(), T.updatedShort(when))),
+    // Импорт рейтинга в трекер epishelf: мини-приложение само читает этот же снимок и добавляет тайтлы в «буду смотреть».
+    h('p', { class: 'counts-import' }, h('span', { class: 'import-lead' }, T.importLead),
+      IMPORTS.filter((k) => k !== 'all' || onlyMentioned > 0).map((k) => h('a', { href: `https://t.me/epishelf_bot?startapp=score_${YEAR}_${state.cat}_${k}`, target: '_blank', rel: 'noopener', title: T.importTitle }, T.imp[k]))));
   aboutPanel.replaceChildren(
     h('p', {}, [T.coverage(data.lists, data.groups, data.maturity !== 'broad'), data.groups > 0 && english / data.groups > 0.7 ? T.mostlyEnglish : null, T.notice[data.maturity] ?? null].filter(Boolean).join(' ')),
     h('p', {}, T.updated(when)),
