@@ -42,7 +42,7 @@ const app = document.getElementById('sources-app');
 app.replaceChildren(h('p', { class: 'muted' }, lang === 'ru' ? 'Загружаем списки…' : 'Loading the lists…'));
 try {
   const [series, film, anime] = await Promise.all([get('series'), get('film'), get('anime')]);
-  app.replaceChildren(...section('series', series), ...section('film', film), ...section('anime', anime));
+  app.replaceChildren(...section('series', series), ...section('film', film), ...(anime && anime.groups >= 10 ? section('anime', anime) : []));
 } catch {
   app.replaceChildren(h('p', {}, T.error));
 }

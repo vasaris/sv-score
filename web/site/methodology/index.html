@@ -20,12 +20,12 @@
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/fonts.css">
-<link rel="stylesheet" href="/site.css?v=32">
+<link rel="stylesheet" href="/site.css?v=33">
 </head>
 <body>
 <header class="top"><div class="shell top-inner">
 <a class="brand" href="/" aria-label="Streamingverse Score"><img class="brand-avatar" src="/avatar.png" alt="" width="28" height="28"><span><span class="brand-name">streamingverse</span><span class="brand-score">/score</span></span></a>
-<nav class="sections" aria-label="Раздел"><a href="/">Сериалы</a><a href="/film/">Фильмы</a><a href="/anime/">Аниме</a><a href="/more/">Ещё</a></nav>
+<nav class="sections" aria-label="Раздел"><a href="/">Сериалы</a><a href="/film/">Фильмы</a><a href="/anime/" data-anime hidden>Аниме</a><a href="/more/">Ещё</a></nav>
 <div class="top-links"><a href="/methodology/" aria-current="page">Методика</a><a href="/sources/">Источники</a><a href="https://t.me/vasaris" rel="noopener">Написать</a><a class="lang" hreflang="en" href="/en/methodology/">EN</a></div>
 </div></header>
 <main class="shell"><div class="prose">
@@ -83,6 +83,7 @@
 <li>Срез «Неанглоязычные» строится по языку оригинала. Места при фильтрации не пересчитываются.</li>
 </ul>
 
+<div data-anime hidden>
 <h2>Раздел «Аниме»</h2>
 <ul>
 <li>Отдельный рейтинг по профильным итоговым спискам аниме. Очки и правила те же, что у фильмов и сериалов.</li>
@@ -91,6 +92,7 @@
 <li>Срез «Аниме» в разделе сериалов показывает другое: какие аниме попали в общие списки сериалов. Голоса двух разделов не складываются.</li>
 <li>Профильные итоги выходят позже остальных, в конце декабря и в январе, поэтому выборка здесь дольше остаётся малой.</li>
 </ul>
+</div>
 
 <h2>Насколько можно верить местам</h2>
 <div class="table-scroll"><table>
@@ -121,5 +123,6 @@
 <p>Некоммерческий проект канала <a href="https://t.me/streamingverse" rel="noopener">@streamingverse</a>. Автор: <a href="https://t.me/vasaris" rel="noopener">@vasaris</a>. <span lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></p>
 </footer>
 </div>
+<script src="/nav.js?v=33" type="module"></script>
 </body>
 </html>

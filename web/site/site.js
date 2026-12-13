@@ -5,6 +5,7 @@ const YEAR = 2026;
 const POSTER = 'https://image.tmdb.org/t/p/w154';
 const METHODS = ['streamingverse-v1.0', 'mentions-v1', 'dftv-2026'];
 const SECTIONS = ['series', 'film', 'anime'];
+const ANIME_MIN = 10;
 // В разделе аниме срезы свои: сериалы и фильмы стоят в одном рейтинге.
 const slicesFor = (cat) => (cat === 'anime' ? ['all', 'tv', 'movie'] : ['all', 'foreign', 'anime', 'doc']);
 const inSlice = (w, sl) => sl === 'all' || (sl === 'foreign' && w.language && w.language !== 'en') || (sl === 'anime' && w.anime) || (sl === 'doc' && w.documentary) || (sl === 'tv' && w.kind === 'series') || (sl === 'movie' && w.kind === 'film');
@@ -132,6 +133,7 @@ const state = {
   query: '',
   open: new Set(),
   data: null,
+  animeOpen: false,
 };
 if (slicesFor(state.cat).includes(qs.get('f'))) state.slice = qs.get('f');
 function query() {
@@ -215,7 +217,8 @@ function frame() {
   const brand = () => [h('img', { class: 'brand-avatar', src: '/avatar.png', alt: '', width: 28, height: 28 }), h('span', {}, h('span', { class: 'brand-name' }, 'streamingverse'), h('span', { class: 'brand-score' }, '/score'))];
   const sec = (cat) => {
     sectionInputs[cat] = h('input', { type: 'radio', name: 'section', value: cat, checked: state.cat === cat, onchange: () => setSection(cat) });
-    return h('label', {}, sectionInputs[cat], T[cat]);
+    // Вкладка аниме скрыта, пока в разделе меньше ANIME_MIN изданий; по прямому адресу раздел открыт всегда.
+    return h('label', { hidden: cat === 'anime' && state.cat !== 'anime' && !state.animeOpen, 'data-cat': cat }, sectionInputs[cat], T[cat]);
   };
   methodSel.value = state.method;
   fillSlices();
@@ -475,4 +478,11 @@ async function load() {
 
 frame();
 load().then(openFromHash);
+fetch('/api/rankings', { headers: { accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+  const a = d?.rankings?.find((r) => r.year === YEAR && r.category === 'anime' && r.method === METHODS[0]);
+  if (!a || a.groups < ANIME_MIN) return;
+  state.animeOpen = true;
+  const tab = document.querySelector('.sections label[data-cat="anime"]');
+  if (tab) tab.hidden = false;
+}).catch(() => {});
 window.addEventListener('hashchange', openFromHash);
