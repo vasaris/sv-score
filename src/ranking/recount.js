@@ -16,14 +16,28 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
   const byList = new Map(lists.map((l) => [String(l.id), { ...l, entries: [] }]));
   for (const e of entries) byList.get(String(e.list_id))?.entries.push(e);
 
+  // Фильмы прошлых лет (по году карточки TMDB) идут в рейтинг года вне зачёта: место в списке сохраняют,
+  // очков не получают, соседи не сдвигаются; упоминания таких фильмов не учитываются вовсе.
+  const isPastFilm = (workId) => {
+    if (category !== 'film' || workId === null || workId === undefined) return false;
+    const w = workById.get(String(workId));
+    return Boolean(w) && Number.isInteger(w.year) && w.year < year;
+  };
   const input = [...byList.values()].map((l) => ({
     id: String(l.id),
     groupId: String(l.group_id),
     kind: l.kind,
-    entries: l.entries.filter((e) => e.work_id !== null || e.entry_type === 'out').map((e) => ({
-      workId: e.work_id === null ? null : String(e.work_id), type: e.entry_type, rankFrom: e.rank_from ?? undefined, rankTo: e.rank_to ?? undefined, ranked: e.ranked,
-    })),
+    entries: l.entries.filter((e) => e.work_id !== null || e.entry_type === 'out')
+      .filter((e) => !(e.entry_type === 'hm' && isPastFilm(e.work_id)))
+      .map((e) => {
+        const past = e.entry_type === 'main' && isPastFilm(e.work_id);
+        return {
+          workId: e.work_id === null || past ? null : String(e.work_id), type: past ? 'out' : e.entry_type,
+          rankFrom: e.rank_from ?? undefined, rankTo: e.rank_to ?? undefined, ranked: e.ranked,
+        };
+      }),
   }));
+  const inputById = new Map(input.map((l) => [l.id, l]));
 
   // Какие списки группы идут в зачёт — для страницы источников и статистики состава.
   const counted = new Set();
@@ -63,7 +77,7 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
       lists: perGroup.get(gid).map((l) => {
         const src = byList.get(l.id);
         return { id: Number(src.id), title: src.title, url: src.canonical_url, kind: src.kind, author: src.author ?? null,
-          counted: counted.has(l.id), supplement: isSupplement(l), mentions: src.entries.filter((e) => e.entry_type === 'hm').length, size: src.entries.filter((e) => e.entry_type !== 'hm').length, excluded: src.entries.filter((e) => e.entry_type === 'out').length, rank_type: src.rank_type, verification: src.verification ?? 'original',
+          counted: counted.has(l.id), supplement: isSupplement(l), mentions: inputById.get(l.id).entries.filter((e) => e.type === 'hm').length, size: src.entries.filter((e) => e.entry_type !== 'hm').length, excluded: inputById.get(l.id).entries.filter((e) => e.type === 'out').length, rank_type: src.rank_type, verification: src.verification ?? 'original',
           published: src.publication_date ?? null };
       }),
     };

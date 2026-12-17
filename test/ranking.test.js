@@ -47,6 +47,28 @@ test('снимок: места, очки, голоса со ссылками, с
   assert.deepEqual(tvline.lists.map((l) => [l.id, l.counted, l.size]), [[101, true, 2], [102, false, 1]]);
 });
 
+test('фильм прошлого года: место в списке сохраняет, очков не получает, соседи не сдвигаются; в сериалах правило не действует', () => {
+  const fw = [
+    { id: 1, kind: 'film', title_original: 'New One', title_en: 'New One', year: 2026, countries: [], tmdb_type: 'movie', tmdb_id: 1 },
+    { id: 2, kind: 'film', title_original: 'Old One', title_en: 'Old One', year: 2025, countries: [], tmdb_type: 'movie', tmdb_id: 2 },
+    { id: 3, kind: 'film', title_original: 'Third', title_en: 'Third', year: 2026, countries: [], tmdb_type: 'movie', tmdb_id: 3 },
+    { id: 4, kind: 'film', title_original: 'Old Mention', title_en: 'Old Mention', year: 2024, countries: [], tmdb_type: 'movie', tmdb_id: 4 },
+  ];
+  const fl = [{ id: 200, group_id: 10, kind: 'editorial', title: 'Top 3', canonical_url: 'https://x.example/f', publication_date: null, author: null, rank_type: 'ranked' }];
+  const fe = [
+    { list_id: 200, entry_type: 'main', rank_from: 1, rank_to: 1, ranked: true, season_number: null, work_id: 1 },
+    { list_id: 200, entry_type: 'main', rank_from: 2, rank_to: 2, ranked: true, season_number: null, work_id: 2 },
+    { list_id: 200, entry_type: 'main', rank_from: 3, rank_to: 3, ranked: true, season_number: null, work_id: 3 },
+    { list_id: 200, entry_type: 'hm', rank_from: null, rank_to: null, ranked: true, season_number: null, work_id: 4 },
+  ];
+  const film = buildSnapshots({ lists: fl, entries: fe, works: fw, groups }, { year: 2026, category: 'film' })['streamingverse-v1.0'];
+  assert.deepEqual(film.rows.map((r) => [r.work.title, r.score]), [['New One', 10], ['Third', 5]]);
+  const src = film.sources[0].lists[0];
+  assert.deepEqual([src.size, src.excluded, src.mentions], [3, 1, 0]);
+  const series = buildSnapshots({ lists: fl, entries: fe, works: fw, groups }, { year: 2026, category: 'series' })['streamingverse-v1.0'];
+  assert.deepEqual(series.rows.map((r) => r.work.title), ['New One', 'Old One', 'Third', 'Old Mention']);
+});
+
 test('снимок: каждая сумма восстанавливается из голосов; методики считаются на одной выборке', () => {
   const snaps = buildSnapshots({ lists, entries, works, groups }, { year: 2026, category: 'series' });
   for (const s of Object.values(snaps)) {
