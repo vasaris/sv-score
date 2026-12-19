@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTmdb, TmdbError } from '../src/match/tmdb.js';
+import { createTmdb, TmdbError, firstPublicRelease } from '../src/match/tmdb.js';
 import { matchEntry, matchDraft, titleKey, inWindow, stripSeason, typoVariants } from '../src/match/match.js';
 import { loadConfig, ConfigError } from '../src/config.js';
 
@@ -46,6 +46,25 @@ test('клиент TMDB: фильм, аниме, документальное, �
   assert.equal(await code(mk(async () => json({}, 404)).details('tv', 1)), 'not_found');
   assert.equal(await code(mk(async () => { throw new TypeError('fetch failed'); }).search('tv', 'x')), 'network');
   assert.deepEqual(await mk(async () => json({ results: null })).search('movie', 'x'), []);
+});
+
+test('выход к зрителю: фестивальная премьера не в счёт, берётся самый ранний выход в любой стране', async () => {
+  const rd = [
+    { iso_3166_1: 'CA', release_dates: [{ type: 1, release_date: '2025-09-07T00:00:00.000Z' }] },
+    { iso_3166_1: 'GB', release_dates: [{ type: 3, release_date: '2026-03-13T00:00:00.000Z' }, { type: 4, release_date: '2026-06-01T00:00:00.000Z' }] },
+    { iso_3166_1: 'US', release_dates: [{ type: 2, release_date: '2026-02-20T00:00:00.000Z' }, { type: 9, release_date: '2020-01-01' }, { type: 3, release_date: 'soon' }] },
+  ];
+  assert.deepEqual(firstPublicRelease(rd), { date: '2026-02-20', country: 'US', type: 2 });
+  assert.equal(firstPublicRelease([{ iso_3166_1: 'IT', release_dates: [{ type: 1, release_date: '2025-08-27' }] }]), null);
+  assert.equal(firstPublicRelease(undefined), null);
+  const tmdb = createTmdb({ token: 't', fetchImpl: async (url) => {
+    if (String(url).includes('/release_dates')) return json({ id: 5, results: rd });
+    assert.match(String(url), /append_to_response=translations%2Crelease_dates/);
+    return json({ id: 5, title: 'Wasteman', original_title: 'Wasteman', release_date: '2025-09-07', genres: [], release_dates: { results: rd } });
+  } });
+  const d = await tmdb.details('movie', 5);
+  assert.deepEqual([d.year, d.release, d.release_checked], [2025, { date: '2026-02-20', country: 'US', type: 2 }, true]);
+  assert.deepEqual(await tmdb.release(5), { date: '2026-02-20', country: 'US', type: 2 });
 });
 
 test('ключ названия и окно рейтинга', () => {

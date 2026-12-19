@@ -176,11 +176,14 @@ export function createStore(sql) {
     const w = details.get(`${entry.work.tmdb_type}:${entry.work.tmdb_id}`);
     if (!w) throw new AdminError(502, 'tmdb', `не удалось получить карточку TMDB для «${entry.raw_title.slice(0, 60)}»`);
     const lang = typeof w.original_language === 'string' && /^[a-z]{2,3}$/.test(w.original_language) ? w.original_language : null;
+    const rel = w.release ?? null;
+    const checkedAt = w.release_checked ? new Date() : null;
     const [row] = await tx`
       insert into works (kind, title_original, title_en, title_ru, year, last_year, original_language, countries,
-                         is_anime, is_documentary, tmdb_type, tmdb_id, poster_path)
+                         is_anime, is_documentary, tmdb_type, tmdb_id, poster_path, release_date, release_country, release_checked_at)
       values (${w.kind}, ${w.title_original || entry.raw_title}, ${w.title_en}, ${w.title_ru}, ${w.year}, ${w.last_year}, ${lang},
-              ${w.countries}, ${w.is_anime}, ${w.is_documentary}, ${w.tmdb_type}, ${w.tmdb_id}, ${w.poster_path})
+              ${w.countries}, ${w.is_anime}, ${w.is_documentary}, ${w.tmdb_type}, ${w.tmdb_id}, ${w.poster_path},
+              ${rel?.date ?? null}, ${rel?.country ?? null}, ${checkedAt})
       on conflict (tmdb_type, tmdb_id) do update set updated_at = now()
       returning id`;
     return row.id;
@@ -331,5 +334,40 @@ export function createStore(sql) {
     return w ?? null;
   }
 
-  return { groupFor, numberingFor, listDrafts, getDraft, rejectDraft, listGroups, createGroup, deleteGroup, setVerification, approveDraft, listLists, withdrawList, restoreList, aliasLookup };
+  // ---------- год выхода фильма к зрителю ----------
+
+  /** Фильмы, у которых дату выхода к зрителю ещё не проверяли. */
+  async function filmsWithoutRelease(limit) {
+    return sql`select id, tmdb_id from works where kind = 'film' and tmdb_type = 'movie' and merged_into is null
+                 and release_checked_at is null order by id limit ${limit}`;
+  }
+  async function countFilmsWithoutRelease() {
+    const [r] = await sql`select count(*)::int as n from works where kind = 'film' and tmdb_type = 'movie' and merged_into is null and release_checked_at is null`;
+    return r.n;
+  }
+  async function saveRelease(id, rel) {
+    await sql`update works set release_date = ${rel?.date ?? null}, release_country = ${rel?.country ?? null},
+                release_checked_at = now(), updated_at = now() where id = ${id}`;
+  }
+
+  /** Фильмы в подтверждённых списках года: год карточки TMDB, дата выхода к зрителю, ручная правка. */
+  async function filmYears(year) {
+    return sql`
+      select distinct w.id, coalesce(w.title_en, w.title_original) as title, w.tmdb_id, w.year, w.release_date::text as release_date,
+             w.release_country, w.release_checked_at, w.release_year_manual
+        from lists l join list_entries e on e.revision_id = l.current_revision
+        join works w0 on w0.id = e.work_id join works w on w.id = coalesce(w0.merged_into, w0.id)
+       where l.status = 'approved' and l.ranking_year = ${year} and l.category = 'film' and w.kind = 'film'
+       order by 2`;
+  }
+
+  /** Ручной год выхода к зрителю (null — снять правку). */
+  async function setReleaseYear(id, year) {
+    if (year !== null && !(Number.isInteger(year) && year >= 1900 && year <= 2100)) throw bad('year', 'год — целое число 1900–2100 или null');
+    const rows = await sql`update works set release_year_manual = ${year}, updated_at = now() where id = ${id} and kind = 'film' returning id`;
+    if (rows.length === 0) throw new AdminError(404, 'not_found', 'фильм не найден');
+    await sql`insert into audit_log (action, details) values ('release_year_set', ${sql.json({ work_id: Number(id), year })})`;
+  }
+
+  return { filmsWithoutRelease, countFilmsWithoutRelease, saveRelease, filmYears, setReleaseYear, groupFor, numberingFor, listDrafts, getDraft, rejectDraft, listGroups, createGroup, deleteGroup, setVerification, approveDraft, listLists, withdrawList, restoreList, aliasLookup };
 }

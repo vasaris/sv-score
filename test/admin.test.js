@@ -103,6 +103,34 @@ test('без сессии закрыто всё, кроме входа; отве
   });
 });
 
+test('год выхода фильмов: дозаполнение порцией без пересчёта, сводка по году, ручная правка', async () => {
+  const saved = [];
+  const { deps, calls } = fakeDeps({
+    tmdb: { release: async (id) => { if (id === 13) throw Object.assign(new Error('x'), { name: 'TmdbError' }); return id === 12 ? null : { date: '2026-03-13', country: 'GB', type: 3 }; } },
+    store: {
+      filmsWithoutRelease: () => [{ id: '1', tmdb_id: 11 }, { id: '2', tmdb_id: 12 }, { id: '3', tmdb_id: 13 }],
+      saveRelease: (id, rel) => { saved.push([id, rel]); },
+      countFilmsWithoutRelease: () => 1,
+      filmYears: () => [{ id: '1', title: 'Wasteman', tmdb_id: 11, year: 2025, release_date: '2026-03-13', release_country: 'GB', release_checked_at: new Date(), release_year_manual: null }],
+    },
+  });
+  deps.recountImpl = async () => ({});
+  deps.rankingKeysImpl = async () => [{ year: 2026, category: 'film' }, { year: 2026, category: 'series' }];
+  await withServer(deps, async (call) => {
+    const cookie = await login(call);
+    const r = await call('POST', '/admin/api/works/release-refresh', { body: { limit: 3 }, cookie });
+    assert.deepEqual(await r.json(), { ok: true, checked: 2, failed: [3], left: 1 });
+    assert.deepEqual(saved.sort(), [['1', { date: '2026-03-13', country: 'GB', type: 3 }], ['2', null]]);
+    assert.equal(calls.filter(([n]) => n === 'log').length, 0);
+    const y = await (await call('GET', '/admin/api/film-years?year=2026', { cookie })).json();
+    assert.deepEqual([y.films[0].year, y.films[0].out, y.films[0].out_by_tmdb_year], [2026, false, true]);
+    assert.equal((await call('GET', '/admin/api/film-years', { cookie })).status, 400);
+    const m = await (await call('POST', '/admin/api/works/7/release-year', { body: { year: 2025 }, cookie })).json();
+    assert.deepEqual(m, { ok: true, recounted: 1, recount_failed: 0 });
+    assert.deepEqual(calls.find(([n]) => n === 'setReleaseYear'), ['setReleaseYear', '7', 2025]);
+  });
+});
+
 test('вход: неверный секрет, лимит попыток, чужой Origin, не-JSON', async () => {
   const { deps } = fakeDeps();
   await withServer(deps, async (call) => {

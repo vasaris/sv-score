@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { buildSnapshots } from '../src/ranking/recount.js';
+import { buildSnapshots, filmYear } from '../src/ranking/recount.js';
 import { createApp } from '../src/http/app.js';
 
 const works = [
@@ -67,6 +67,27 @@ test('фильм прошлого года: место в списке сохр�
   assert.deepEqual([src.size, src.excluded, src.mentions], [3, 1, 0]);
   const series = buildSnapshots({ lists: fl, entries: fe, works: fw, groups }, { year: 2026, category: 'series' })['streamingverse-v1.0'];
   assert.deepEqual(series.rows.map((r) => r.work.title), ['New One', 'Old One', 'Third', 'Old Mention']);
+});
+
+test('год фильма — выход к зрителю: фестивальная премьера прошлого года не мешает, ручная правка сильнее TMDB', () => {
+  const at = new Date('2026-12-19T09:00:00Z');
+  assert.equal(filmYear({ year: 2025 }), 2025, 'пока не проверяли — год карточки TMDB');
+  assert.equal(filmYear({ year: 2025, release_checked_at: at, release_date: '2026-03-13' }), 2026);
+  assert.equal(filmYear({ year: 2025, release_checked_at: at, release_date: new Date('2026-01-01T00:00:00Z') }), 2026);
+  assert.equal(filmYear({ year: 2025, release_checked_at: at, release_date: null }), null, 'выхода к зрителю нет — фильм в зачёте');
+  assert.equal(filmYear({ year: 2026, release_checked_at: at, release_date: '2026-05-01', release_year_manual: 2025 }), 2025);
+  assert.equal(filmYear(undefined), null);
+
+  const fw = [
+    { id: 1, kind: 'film', title_original: 'Wasteman', title_en: 'Wasteman', year: 2025, release_checked_at: at, release_date: '2026-03-13', countries: [], tmdb_type: 'movie', tmdb_id: 1 },
+    { id: 2, kind: 'film', title_original: 'Hamnet', title_en: 'Hamnet', year: 2025, release_checked_at: at, release_date: '2025-11-26', countries: [], tmdb_type: 'movie', tmdb_id: 2 },
+    { id: 3, kind: 'film', title_original: 'Fixed', title_en: 'Fixed', year: 2026, release_checked_at: at, release_date: '2026-02-01', release_year_manual: 2025, countries: [], tmdb_type: 'movie', tmdb_id: 3 },
+  ];
+  const fl = [{ id: 300, group_id: 10, kind: 'editorial', title: 'Top', canonical_url: 'https://x.example/t', publication_date: null, author: null, rank_type: 'ranked' }];
+  const fe = [1, 2, 3].map((id) => ({ list_id: 300, entry_type: 'main', rank_from: id, rank_to: id, ranked: true, season_number: null, work_id: id }));
+  const s = buildSnapshots({ lists: fl, entries: fe, works: fw, groups }, { year: 2026, category: 'film' })['streamingverse-v1.0'];
+  assert.deepEqual(s.rows.map((r) => [r.work.title, r.score, r.work.year]), [['Wasteman', 10, 2026]]);
+  assert.equal(s.sources[0].lists[0].excluded, 2);
 });
 
 test('снимок: каждая сумма восстанавливается из голосов; методики считаются на одной выборке', () => {

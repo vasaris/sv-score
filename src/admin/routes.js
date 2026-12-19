@@ -5,7 +5,7 @@ import { AdminError } from './store.js';
 import { secretMatches, parseCookies, sessionCookie, clearCookie, SESSION_COOKIE } from './auth.js';
 import { buildDraft, saveDraft } from '../import/pipeline.js';
 import { matchDraft } from '../match/match.js';
-import { recount, rankingKeys } from '../ranking/recount.js';
+import { recount, rankingKeys, filmYear } from '../ranking/recount.js';
 import { triage, decisionsFromDraft, applyNumbering } from './triage.js';
 import { checkUrl } from '../import/fetch.js';
 
@@ -208,6 +208,42 @@ export function createAdminApi(deps) {
       }
       if ((m = /^POST \/groups\/(\d{1,12})\/delete$/.exec(route))) { json(send, res, 200, { ok: true, ...(await store.deleteGroup(m[1])) }); return true; }
       if ((m = /^POST \/lists\/(\d{1,12})\/restore$/.exec(route))) { const k = await store.restoreList(m[1]); json(send, res, 200, { ok: true, ...(await recountAll([k])) }); return true; }
+      // Год выхода фильмов к зрителю. Дозаполнение из TMDB идёт порциями и рейтинг не пересчитывает:
+      // сначала сводка (GET /film-years), потом пересчёт (POST /recount).
+      if (route === 'POST /works/release-refresh') {
+        if (!tmdb) throw new AdminError(503, 'tmdb_off', 'TMDB не настроен');
+        const body = await readJson(req);
+        const limit = Number.isInteger(body.limit) ? Math.min(Math.max(body.limit, 1), 200) : 80;
+        const queue = [...(await store.filmsWithoutRelease(limit))];
+        let checked = 0;
+        const failed = [];
+        await Promise.all(Array.from({ length: 4 }, async () => {
+          for (let w = queue.shift(); w; w = queue.shift()) {
+            try { await store.saveRelease(w.id, await tmdb.release(w.tmdb_id)); checked += 1; }
+            catch (err) { if (err?.name !== 'TmdbError') throw err; failed.push(Number(w.id)); }
+          }
+        }));
+        json(send, res, 200, { ok: true, checked, failed, left: await store.countFilmsWithoutRelease() });
+        return true;
+      }
+      if (route === 'GET /film-years') {
+        const year = Number(new URL(req.url, 'http://x').searchParams.get('year'));
+        if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new AdminError(400, 'year', 'нужен year');
+        const films = (await store.filmYears(year)).map((w) => {
+          const effective = filmYear(w);
+          return { id: Number(w.id), title: w.title, tmdb_id: w.tmdb_id, tmdb_year: w.year ?? null, release_date: w.release_date ?? null,
+            release_country: w.release_country ?? null, checked: Boolean(w.release_checked_at), manual: w.release_year_manual ?? null,
+            year: effective, out_by_tmdb_year: Number.isInteger(w.year) && w.year < year, out: Number.isInteger(effective) && effective < year };
+        });
+        json(send, res, 200, { ok: true, year, films });
+        return true;
+      }
+      if ((m = /^POST \/works\/(\d{1,12})\/release-year$/.exec(route))) {
+        const body = await readJson(req);
+        await store.setReleaseYear(m[1], body.year ?? null);
+        json(send, res, 200, { ok: true, ...(await recountAll((await (deps.rankingKeysImpl ?? rankingKeys)(sql)).filter((k) => k.category === 'film'))) });
+        return true;
+      }
       if (route === 'POST /recount') { json(send, res, 200, { ok: true, ...(await recountAll(await (deps.rankingKeysImpl ?? rankingKeys)(sql))) }); return true; }
 
       if (route === 'GET /tmdb/search') {

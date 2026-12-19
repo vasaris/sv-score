@@ -6,6 +6,22 @@ import { METHODS } from '../scoring/methods.js';
 import { aggregate, countedLists, isSupplement, maturity } from '../scoring/aggregate.js';
 
 /**
+ * Год фильма для рейтинга: когда он впервые стал доступен зрителю где угодно в мире (прокат, стриминг,
+ * телевидение, диски; фестивальные показы не в счёт). Ручная правка сильнее TMDB. Пока дату выхода
+ * не проверяли, берётся год карточки TMDB. Проверили, а выхода к зрителю нет — null: фильм в зачёте.
+ */
+export function filmYear(w) {
+  if (!w) return null;
+  if (Number.isInteger(w.release_year_manual)) return w.release_year_manual;
+  if (w.release_checked_at) {
+    if (!w.release_date) return null;
+    const d = w.release_date instanceof Date ? w.release_date.toISOString() : String(w.release_date);
+    return /^\d{4}/.test(d) ? Number(d.slice(0, 4)) : null;
+  }
+  return Number.isInteger(w.year) ? w.year : null;
+}
+
+/**
  * Собрать содержимое снимков из строк базы (чистая функция — проверяется без базы).
  * @param {{ lists: object[], entries: object[], works: object[], groups: object[] }} data
  * @returns {Record<string, object>} снимок на каждую методику
@@ -16,12 +32,12 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
   const byList = new Map(lists.map((l) => [String(l.id), { ...l, entries: [] }]));
   for (const e of entries) byList.get(String(e.list_id))?.entries.push(e);
 
-  // Фильмы прошлых лет (по году карточки TMDB) идут в рейтинг года вне зачёта: место в списке сохраняют,
+  // Фильмы, вышедшие к зрителю раньше года рейтинга, идут вне зачёта: место в списке сохраняют,
   // очков не получают, соседи не сдвигаются; упоминания таких фильмов не учитываются вовсе.
   const isPastFilm = (workId) => {
     if (category !== 'film' || workId === null || workId === undefined) return false;
-    const w = workById.get(String(workId));
-    return Boolean(w) && Number.isInteger(w.year) && w.year < year;
+    const y = filmYear(workById.get(String(workId)));
+    return Number.isInteger(y) && y < year;
   };
   const input = [...byList.values()].map((l) => ({
     id: String(l.id),
@@ -64,7 +80,7 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
 
   const publicWork = (w) => ({
     id: Number(w.id), kind: w.kind, title: w.title_en ?? w.title_original, title_original: w.title_original, title_ru: w.title_ru ?? null,
-    year: w.year ?? null, language: w.original_language ?? null, countries: w.countries ?? [], anime: w.is_anime === true,
+    year: (w.kind === 'film' ? filmYear(w) : null) ?? w.year ?? null, language: w.original_language ?? null, countries: w.countries ?? [], anime: w.is_anime === true,
     documentary: w.is_documentary === true, poster: w.poster_path ?? null,
     tmdb: w.tmdb_id ? { type: w.tmdb_type, id: w.tmdb_id } : null,
     aka: aka(w),

@@ -12,6 +12,26 @@ export class TmdbError extends Error {
 const BASE = 'https://api.themoviedb.org/3';
 const yearOf = (d) => (typeof d === 'string' && /^\d{4}/.test(d) ? Number(d.slice(0, 4)) : null);
 
+/**
+ * Первый выход фильма к зрителю где угодно в мире: прокат (в том числе ограниченный), цифровой релиз,
+ * диски, телевидение. Фестивальные и прочие премьерные показы (тип 1 в TMDB) не в счёт.
+ * @param {object[]|undefined} results ответ /movie/{id}/release_dates (поле results)
+ * @returns {{ date: string, country: string|null, type: number }|null}
+ */
+export function firstPublicRelease(results) {
+  let best = null;
+  for (const c of Array.isArray(results) ? results : []) {
+    for (const r of Array.isArray(c?.release_dates) ? c.release_dates : []) {
+      if (!Number.isInteger(r?.type) || r.type < 2 || r.type > 6) continue;
+      if (typeof r.release_date !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(r.release_date)) continue;
+      const date = r.release_date.slice(0, 10);
+      const country = typeof c.iso_3166_1 === 'string' && /^[A-Z]{2}$/.test(c.iso_3166_1) ? c.iso_3166_1 : null;
+      if (best === null || date < best.date) best = { date, country, type: r.type };
+    }
+  }
+  return best;
+}
+
 export function createTmdb({ token, fetchImpl = fetch, timeoutMs = 10_000 }) {
   async function get(path, params) {
     const u = new URL(BASE + path);
@@ -46,7 +66,7 @@ export function createTmdb({ token, fetchImpl = fetch, timeoutMs = 10_000 }) {
 
   /** @param {'movie'|'tv'} type */
   async function details(type, id) {
-    const d = await get(`/${type}/${id}`, { language: 'en-US', append_to_response: 'translations' });
+    const d = await get(`/${type}/${id}`, { language: 'en-US', append_to_response: type === 'movie' ? 'translations,release_dates' : 'translations' });
     const genres = new Set((d.genres ?? []).map((g) => g.id));
     const ru = (d.translations?.translations ?? []).find((t) => t.iso_639_1 === 'ru')?.data;
     const ruTitle = (type === 'tv' ? ru?.name : ru?.title) || null;
@@ -70,8 +90,17 @@ export function createTmdb({ token, fetchImpl = fetch, timeoutMs = 10_000 }) {
       is_anime: genres.has(16) && d.original_language === 'ja',
       is_documentary: genres.has(99),
       poster_path: typeof d.poster_path === 'string' ? d.poster_path : null,
+      // Только у фильмов: у сериалов год определяет сезон, а не выход.
+      release: type === 'movie' ? firstPublicRelease(d.release_dates?.results) : null,
+      release_checked: type === 'movie',
     };
   }
 
-  return { search, details };
+  /** Первый выход фильма к зрителю (см. firstPublicRelease). */
+  async function release(id) {
+    const d = await get(`/movie/${id}/release_dates`, {});
+    return firstPublicRelease(d.results);
+  }
+
+  return { search, details, release };
 }
