@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTmdb, TmdbError, firstPublicRelease } from '../src/match/tmdb.js';
+import { createTmdb, TmdbError, firstPublicRelease, seasonAirDates } from '../src/match/tmdb.js';
 import { matchEntry, matchDraft, titleKey, inWindow, stripSeason, typoVariants } from '../src/match/match.js';
 import { loadConfig, ConfigError } from '../src/config.js';
 
@@ -57,6 +57,13 @@ test('выход к зрителю: фестивальная премьера н
   assert.deepEqual(firstPublicRelease(rd), { date: '2026-02-20', country: 'US', type: 2 });
   assert.equal(firstPublicRelease([{ iso_3166_1: 'IT', release_dates: [{ type: 1, release_date: '2025-08-27' }] }]), null);
   assert.equal(firstPublicRelease(undefined), null);
+  // Фестивальный показ, записанный в TMDB как прокат, тоже не в счёт; окно в онлайн-магазине — в счёт.
+  assert.deepEqual(firstPublicRelease([
+    { iso_3166_1: 'GB', release_dates: [{ type: 2, release_date: '2025-11-08', note: 'Belfast Film Festival' }, { type: 3, release_date: '2026-01-01', note: '' }] },
+    { iso_3166_1: 'DE', release_dates: [{ type: 3, release_date: '2025-02-20', note: 'Berlinale' }] },
+  ]), { date: '2026-01-01', country: 'GB', type: 3 });
+  assert.equal(firstPublicRelease([{ iso_3166_1: 'AU', release_dates: [{ type: 4, release_date: '2025-12-10', note: 'Letterboxd Video Store' }] }]).date, '2025-12-10');
+  assert.deepEqual(seasonAirDates([{ season_number: 0, air_date: '2019-01-01' }, { season_number: 1, air_date: '2024-12-09' }, { season_number: 2, air_date: null }]), { 1: '2024-12-09' });
   const tmdb = createTmdb({ token: 't', fetchImpl: async (url) => {
     if (String(url).includes('/release_dates')) return json({ id: 5, results: rd });
     assert.match(String(url), /append_to_response=translations%2Crelease_dates/);

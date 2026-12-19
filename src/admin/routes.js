@@ -5,7 +5,7 @@ import { AdminError } from './store.js';
 import { secretMatches, parseCookies, sessionCookie, clearCookie, SESSION_COOKIE } from './auth.js';
 import { buildDraft, saveDraft } from '../import/pipeline.js';
 import { matchDraft } from '../match/match.js';
-import { recount, rankingKeys, filmYear } from '../ranking/recount.js';
+import { recount, rankingKeys, filmYear, seasonYear } from '../ranking/recount.js';
 import { triage, decisionsFromDraft, applyNumbering } from './triage.js';
 import { checkUrl } from '../import/fetch.js';
 
@@ -208,22 +208,50 @@ export function createAdminApi(deps) {
       }
       if ((m = /^POST \/groups\/(\d{1,12})\/delete$/.exec(route))) { json(send, res, 200, { ok: true, ...(await store.deleteGroup(m[1])) }); return true; }
       if ((m = /^POST \/lists\/(\d{1,12})\/restore$/.exec(route))) { const k = await store.restoreList(m[1]); json(send, res, 200, { ok: true, ...(await recountAll([k])) }); return true; }
-      // Год выхода фильмов к зрителю. Дозаполнение из TMDB идёт порциями и рейтинг не пересчитывает:
-      // сначала сводка (GET /film-years), потом пересчёт (POST /recount).
+      // Даты выхода к зрителю: фильмы — первый выход, сериалы — сезоны. Дозаполнение из TMDB идёт порциями
+      // и рейтинг не пересчитывает: сначала сводка (GET /film-years, GET /series-seasons), потом POST /recount.
+      // recheck_before (ISO) — перепроверить и то, что проверяли раньше этого момента.
       if (route === 'POST /works/release-refresh') {
         if (!tmdb) throw new AdminError(503, 'tmdb_off', 'TMDB не настроен');
         const body = await readJson(req);
+        const kind = body.kind === 'series' ? 'series' : 'film';
         const limit = Number.isInteger(body.limit) ? Math.min(Math.max(body.limit, 1), 200) : 80;
-        const queue = [...(await store.filmsWithoutRelease(limit))];
+        let before = null;
+        if (body.recheck_before !== undefined) {
+          before = new Date(body.recheck_before);
+          if (typeof body.recheck_before !== 'string' || Number.isNaN(before.getTime())) throw new AdminError(400, 'recheck_before', 'recheck_before — дата ISO');
+        }
+        const queue = [...(await store.worksToCheck(kind, limit, before))];
         let checked = 0;
         const failed = [];
         await Promise.all(Array.from({ length: 4 }, async () => {
           for (let w = queue.shift(); w; w = queue.shift()) {
-            try { await store.saveRelease(w.id, await tmdb.release(w.tmdb_id)); checked += 1; }
-            catch (err) { if (err?.name !== 'TmdbError') throw err; failed.push(Number(w.id)); }
+            try {
+              if (kind === 'film') await store.saveRelease(w.id, await tmdb.release(w.tmdb_id));
+              else await store.saveSeasons(w.id, await tmdb.seasons(w.tmdb_id));
+              checked += 1;
+            } catch (err) { if (err?.name !== 'TmdbError') throw err; failed.push(Number(w.id)); }
           }
         }));
-        json(send, res, 200, { ok: true, checked, failed, left: await store.countFilmsWithoutRelease() });
+        json(send, res, 200, { ok: true, kind, checked, failed, left: await store.countWorksToCheck(kind, before) });
+        return true;
+      }
+      if (route === 'GET /series-seasons') {
+        const year = Number(new URL(req.url, 'http://x').searchParams.get('year'));
+        if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new AdminError(400, 'year', 'нужен year');
+        const rows = (await store.seriesSeasons(year)).map((w) => {
+          const y = seasonYear(w, w.season_number, year);
+          return { id: Number(w.id), title: w.title, tmdb_id: w.tmdb_id, season: w.season_number ?? null, checked: Boolean(w.season_checked_at),
+            air: w.season_number ? (w.season_air?.[String(w.season_number)] ?? null) : null, manual: w.season_year_manual ?? {},
+            year: y, out: Number.isInteger(y) && y < year };
+        });
+        json(send, res, 200, { ok: true, year, rows });
+        return true;
+      }
+      if ((m = /^POST \/works\/(\d{1,12})\/season-year$/.exec(route))) {
+        const body = await readJson(req);
+        await store.setSeasonYear(m[1], body.season ?? null, body.year ?? null);
+        json(send, res, 200, { ok: true, ...(await recountAll((await (deps.rankingKeysImpl ?? rankingKeys)(sql)).filter((k) => k.category === 'series'))) });
         return true;
       }
       if (route === 'GET /film-years') {

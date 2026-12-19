@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { buildSnapshots, filmYear } from '../src/ranking/recount.js';
+import { buildSnapshots, filmYear, seasonYear } from '../src/ranking/recount.js';
 import { createApp } from '../src/http/app.js';
 
 const works = [
@@ -88,6 +88,32 @@ test('год фильма — выход к зрителю: фестивальн
   const s = buildSnapshots({ lists: fl, entries: fe, works: fw, groups }, { year: 2026, category: 'film' })['streamingverse-v1.0'];
   assert.deepEqual(s.rows.map((r) => [r.work.title, r.score, r.work.year]), [['Wasteman', 10, 2026]]);
   assert.equal(s.sources[0].lists[0].excluded, 2);
+});
+
+test('сезон прошлого года вне зачёта; без номера сезона — сезон года рейтинга или последний до него', () => {
+  const at = new Date('2026-12-19T09:00:00Z');
+  const tehran = { season_checked_at: at, season_air: { 1: '2020-06-22', 2: '2022-05-06', 3: '2024-12-09' }, season_year_manual: {} };
+  assert.equal(seasonYear(tehran, 3, 2026), 2024);
+  assert.equal(seasonYear(tehran, null, 2026), 2024);
+  assert.equal(seasonYear(tehran, 7, 2026), null, 'сезона нет в TMDB — в зачёте');
+  assert.equal(seasonYear({ ...tehran, season_air: { ...tehran.season_air, 4: '2027-03-01' } }, null, 2026), 2024, 'будущий сезон не в счёт');
+  assert.equal(seasonYear({ ...tehran, season_year_manual: { 3: 2026 } }, 3, 2026), 2026);
+  assert.equal(seasonYear({ season_air: { 1: '2020-01-01' } }, 1, 2026), null, 'не проверяли — в зачёте');
+
+  const sw = [
+    { id: 1, kind: 'series', title_original: 'Tehran', title_en: 'Tehran', year: 2020, countries: [], tmdb_type: 'tv', tmdb_id: 1, ...tehran },
+    { id: 2, kind: 'series', title_original: 'Fauda', title_en: 'Fauda', year: 2015, countries: [], tmdb_type: 'tv', tmdb_id: 2, season_checked_at: at, season_air: { 4: '2022-01-20', 5: '2026-05-18' }, season_year_manual: {} },
+    { id: 3, kind: 'series', title_original: 'Old Mini', title_en: 'Old Mini', year: 2023, countries: [], tmdb_type: 'tv', tmdb_id: 3, season_checked_at: at, season_air: { 1: '2023-10-29' }, season_year_manual: {} },
+  ];
+  const sl = [{ id: 400, group_id: 10, kind: 'editorial', title: 'Top', canonical_url: 'https://x.example/s', publication_date: null, author: null, rank_type: 'ranked' }];
+  const se = [
+    { list_id: 400, entry_type: 'main', rank_from: 1, rank_to: 1, ranked: true, season_number: 3, work_id: 1 },
+    { list_id: 400, entry_type: 'main', rank_from: 2, rank_to: 2, ranked: true, season_number: 5, work_id: 2 },
+    { list_id: 400, entry_type: 'hm', rank_from: null, rank_to: null, ranked: true, season_number: null, work_id: 3 },
+  ];
+  const s = buildSnapshots({ lists: sl, entries: se, works: sw, groups }, { year: 2026, category: 'series' })['streamingverse-v1.0'];
+  assert.deepEqual(s.rows.map((r) => [r.work.title, r.score]), [['Fauda', 7]]);
+  assert.deepEqual([s.sources[0].lists[0].excluded, s.sources[0].lists[0].mentions], [1, 0]);
 });
 
 test('снимок: каждая сумма восстанавливается из голосов; методики считаются на одной выборке', () => {

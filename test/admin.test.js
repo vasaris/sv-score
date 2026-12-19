@@ -103,14 +103,19 @@ test('без сессии закрыто всё, кроме входа; отве
   });
 });
 
-test('год выхода фильмов: дозаполнение порцией без пересчёта, сводка по году, ручная правка', async () => {
+test('год выхода фильмов и сезонов: дозаполнение порцией без пересчёта, сводка по году, ручная правка', async () => {
   const saved = [];
   const { deps, calls } = fakeDeps({
-    tmdb: { release: async (id) => { if (id === 13) throw Object.assign(new Error('x'), { name: 'TmdbError' }); return id === 12 ? null : { date: '2026-03-13', country: 'GB', type: 3 }; } },
+    tmdb: {
+      release: async (id) => { if (id === 13) throw Object.assign(new Error('x'), { name: 'TmdbError' }); return id === 12 ? null : { date: '2026-03-13', country: 'GB', type: 3 }; },
+      seasons: async () => ({ 1: '2024-12-09', 2: '2026-01-10' }),
+    },
     store: {
-      filmsWithoutRelease: () => [{ id: '1', tmdb_id: 11 }, { id: '2', tmdb_id: 12 }, { id: '3', tmdb_id: 13 }],
+      worksToCheck: (kind) => (kind === 'film' ? [{ id: '1', tmdb_id: 11 }, { id: '2', tmdb_id: 12 }, { id: '3', tmdb_id: 13 }] : [{ id: '9', tmdb_id: 99 }]),
       saveRelease: (id, rel) => { saved.push([id, rel]); },
-      countFilmsWithoutRelease: () => 1,
+      saveSeasons: (id, air) => { saved.push([id, air]); },
+      countWorksToCheck: () => 1,
+      seriesSeasons: () => [{ id: '9', title: 'Tehran', tmdb_id: 99, season_number: 1, season_air: { 1: '2024-12-09' }, season_checked_at: new Date(), season_year_manual: {} }],
       filmYears: () => [{ id: '1', title: 'Wasteman', tmdb_id: 11, year: 2025, release_date: '2026-03-13', release_country: 'GB', release_checked_at: new Date(), release_year_manual: null }],
     },
   });
@@ -119,8 +124,16 @@ test('год выхода фильмов: дозаполнение порцие�
   await withServer(deps, async (call) => {
     const cookie = await login(call);
     const r = await call('POST', '/admin/api/works/release-refresh', { body: { limit: 3 }, cookie });
-    assert.deepEqual(await r.json(), { ok: true, checked: 2, failed: [3], left: 1 });
+    assert.deepEqual(await r.json(), { ok: true, kind: 'film', checked: 2, failed: [3], left: 1 });
     assert.deepEqual(saved.sort(), [['1', { date: '2026-03-13', country: 'GB', type: 3 }], ['2', null]]);
+    const sr = await call('POST', '/admin/api/works/release-refresh', { body: { kind: 'series', recheck_before: '2026-12-19T12:00:00Z' }, cookie });
+    assert.deepEqual(await sr.json(), { ok: true, kind: 'series', checked: 1, failed: [], left: 1 });
+    assert.equal((await call('POST', '/admin/api/works/release-refresh', { body: { recheck_before: 'вчера' }, cookie })).status, 400);
+    const ss = await (await call('GET', '/admin/api/series-seasons?year=2026', { cookie })).json();
+    assert.deepEqual([ss.rows[0].air, ss.rows[0].year, ss.rows[0].out], ['2024-12-09', 2024, true]);
+    const sm = await (await call('POST', '/admin/api/works/9/season-year', { body: { season: 1, year: 2026 }, cookie })).json();
+    assert.deepEqual(sm, { ok: true, recounted: 1, recount_failed: 0 });
+    assert.deepEqual(calls.find(([n]) => n === 'setSeasonYear'), ['setSeasonYear', '9', 1, 2026]);
     assert.equal(calls.filter(([n]) => n === 'log').length, 0);
     const y = await (await call('GET', '/admin/api/film-years?year=2026', { cookie })).json();
     assert.deepEqual([y.films[0].year, y.films[0].out, y.films[0].out_by_tmdb_year], [2026, false, true]);

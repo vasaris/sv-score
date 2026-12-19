@@ -22,6 +22,24 @@ export function filmYear(w) {
 }
 
 /**
+ * Год сезона сериала для рейтинга `year`: когда сезон впервые вышел к зрителю (TMDB, дата премьеры сезона).
+ * Позиция без номера сезона — это сезон года рейтинга, а если в этом году сезона не было, последний
+ * вышедший до него. Ручная правка (по номеру сезона, «0» — без номера) сильнее TMDB. Даты не проверяли
+ * или сезона в TMDB нет — null: позиция в зачёте.
+ */
+export function seasonYear(w, season, year) {
+  if (!w) return null;
+  const key = Number.isInteger(season) && season > 0 ? String(season) : '0';
+  const manual = w.season_year_manual?.[key];
+  if (Number.isInteger(manual)) return manual;
+  if (!w.season_checked_at || !w.season_air || typeof w.season_air !== 'object') return null;
+  const yearOf = (d) => (typeof d === 'string' && /^\d{4}/.test(d) ? Number(d.slice(0, 4)) : null);
+  if (key !== '0') return yearOf(w.season_air[key]);
+  const years = Object.values(w.season_air).map(yearOf).filter((y) => Number.isInteger(y) && y <= year);
+  return years.length > 0 ? Math.max(...years) : null;
+}
+
+/**
  * Собрать содержимое снимков из строк базы (чистая функция — проверяется без базы).
  * @param {{ lists: object[], entries: object[], works: object[], groups: object[] }} data
  * @returns {Record<string, object>} снимок на каждую методику
@@ -32,11 +50,12 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
   const byList = new Map(lists.map((l) => [String(l.id), { ...l, entries: [] }]));
   for (const e of entries) byList.get(String(e.list_id))?.entries.push(e);
 
-  // Фильмы, вышедшие к зрителю раньше года рейтинга, идут вне зачёта: место в списке сохраняют,
-  // очков не получают, соседи не сдвигаются; упоминания таких фильмов не учитываются вовсе.
-  const isPastFilm = (workId) => {
-    if (category !== 'film' || workId === null || workId === undefined) return false;
-    const y = filmYear(workById.get(String(workId)));
+  // Фильмы и сезоны сериалов, вышедшие к зрителю раньше года рейтинга, идут вне зачёта: место в списке
+  // сохраняют, очков не получают, соседи не сдвигаются; упоминания таких позиций не учитываются вовсе.
+  const isPast = (workId, season) => {
+    if (workId === null || workId === undefined) return false;
+    const w = workById.get(String(workId));
+    const y = category === 'film' ? filmYear(w) : category === 'series' ? seasonYear(w, season, year) : null;
     return Number.isInteger(y) && y < year;
   };
   const input = [...byList.values()].map((l) => ({
@@ -44,9 +63,9 @@ export function buildSnapshots({ lists, entries, works, groups }, { year, catego
     groupId: String(l.group_id),
     kind: l.kind,
     entries: l.entries.filter((e) => e.work_id !== null || e.entry_type === 'out')
-      .filter((e) => !(e.entry_type === 'hm' && isPastFilm(e.work_id)))
+      .filter((e) => !(e.entry_type === 'hm' && isPast(e.work_id, e.season_number)))
       .map((e) => {
-        const past = e.entry_type === 'main' && isPastFilm(e.work_id);
+        const past = e.entry_type === 'main' && isPast(e.work_id, e.season_number);
         return {
           workId: e.work_id === null || past ? null : String(e.work_id), type: past ? 'out' : e.entry_type,
           rankFrom: e.rank_from ?? undefined, rankTo: e.rank_to ?? undefined, ranked: e.ranked,

@@ -178,12 +178,15 @@ export function createStore(sql) {
     const lang = typeof w.original_language === 'string' && /^[a-z]{2,3}$/.test(w.original_language) ? w.original_language : null;
     const rel = w.release ?? null;
     const checkedAt = w.release_checked ? new Date() : null;
+    const seasonAir = w.season_air ?? null;
     const [row] = await tx`
       insert into works (kind, title_original, title_en, title_ru, year, last_year, original_language, countries,
-                         is_anime, is_documentary, tmdb_type, tmdb_id, poster_path, release_date, release_country, release_checked_at)
+                         is_anime, is_documentary, tmdb_type, tmdb_id, poster_path, release_date, release_country, release_checked_at,
+                         season_air, season_checked_at)
       values (${w.kind}, ${w.title_original || entry.raw_title}, ${w.title_en}, ${w.title_ru}, ${w.year}, ${w.last_year}, ${lang},
               ${w.countries}, ${w.is_anime}, ${w.is_documentary}, ${w.tmdb_type}, ${w.tmdb_id}, ${w.poster_path},
-              ${rel?.date ?? null}, ${rel?.country ?? null}, ${checkedAt})
+              ${rel?.date ?? null}, ${rel?.country ?? null}, ${checkedAt},
+              ${seasonAir ? tx.json(seasonAir) : null}, ${seasonAir ? new Date() : null})
       on conflict (tmdb_type, tmdb_id) do update set updated_at = now()
       returning id`;
     return row.id;
@@ -336,14 +339,50 @@ export function createStore(sql) {
 
   // ---------- год выхода фильма к зрителю ----------
 
-  /** Фильмы, у которых дату выхода к зрителю ещё не проверяли. */
-  async function filmsWithoutRelease(limit) {
-    return sql`select id, tmdb_id from works where kind = 'film' and tmdb_type = 'movie' and merged_into is null
-                 and release_checked_at is null order by id limit ${limit}`;
+  /**
+   * Произведения, у которых даты выхода не проверяли или проверяли раньше `before`
+   * (фильмы — выход к зрителю, сериалы — сезоны).
+   */
+  async function worksToCheck(kind, limit, before = null) {
+    return kind === 'film'
+      ? sql`select id, tmdb_id from works where kind = 'film' and tmdb_type = 'movie' and merged_into is null
+             and (release_checked_at is null or release_checked_at < ${before ?? new Date(0)}) order by id limit ${limit}`
+      : sql`select id, tmdb_id from works where kind = 'series' and tmdb_type = 'tv' and merged_into is null
+             and (season_checked_at is null or season_checked_at < ${before ?? new Date(0)}) order by id limit ${limit}`;
   }
-  async function countFilmsWithoutRelease() {
-    const [r] = await sql`select count(*)::int as n from works where kind = 'film' and tmdb_type = 'movie' and merged_into is null and release_checked_at is null`;
+  async function countWorksToCheck(kind, before = null) {
+    const [r] = kind === 'film'
+      ? await sql`select count(*)::int as n from works where kind = 'film' and tmdb_type = 'movie' and merged_into is null
+                   and (release_checked_at is null or release_checked_at < ${before ?? new Date(0)})`
+      : await sql`select count(*)::int as n from works where kind = 'series' and tmdb_type = 'tv' and merged_into is null
+                   and (season_checked_at is null or season_checked_at < ${before ?? new Date(0)})`;
     return r.n;
+  }
+  async function saveSeasons(id, air) {
+    await sql`update works set season_air = ${sql.json(air ?? {})}, season_checked_at = now(), updated_at = now() where id = ${id}`;
+  }
+
+  /** Позиции сериалов в подтверждённых списках года: сериал, сезон, даты сезонов, ручная правка. */
+  async function seriesSeasons(year) {
+    return sql`
+      select distinct w.id, coalesce(w.title_en, w.title_original) as title, w.tmdb_id, e.season_number, w.season_air,
+             w.season_checked_at, w.season_year_manual
+        from lists l join list_entries e on e.revision_id = l.current_revision
+        join works w0 on w0.id = e.work_id join works w on w.id = coalesce(w0.merged_into, w0.id)
+       where l.status = 'approved' and l.ranking_year = ${year} and l.category = 'series' and w.kind = 'series'
+       order by 2, 4`;
+  }
+
+  /** Ручной год сезона (season null — позиции без номера сезона; year null — снять правку). */
+  async function setSeasonYear(id, season, year) {
+    if (season !== null && !(Number.isInteger(season) && season >= 1 && season <= 200)) throw bad('season', 'сезон — целое 1–200 или null');
+    if (year !== null && !(Number.isInteger(year) && year >= 1900 && year <= 2100)) throw bad('year', 'год — целое число 1900–2100 или null');
+    const key = String(season ?? 0);
+    const rows = year === null
+      ? await sql`update works set season_year_manual = season_year_manual - ${key}, updated_at = now() where id = ${id} and kind = 'series' returning id`
+      : await sql`update works set season_year_manual = season_year_manual || ${sql.json({ [key]: year })}, updated_at = now() where id = ${id} and kind = 'series' returning id`;
+    if (rows.length === 0) throw new AdminError(404, 'not_found', 'сериал не найден');
+    await sql`insert into audit_log (action, details) values ('season_year_set', ${sql.json({ work_id: Number(id), season, year })})`;
   }
   async function saveRelease(id, rel) {
     await sql`update works set release_date = ${rel?.date ?? null}, release_country = ${rel?.country ?? null},
@@ -369,5 +408,5 @@ export function createStore(sql) {
     await sql`insert into audit_log (action, details) values ('release_year_set', ${sql.json({ work_id: Number(id), year })})`;
   }
 
-  return { filmsWithoutRelease, countFilmsWithoutRelease, saveRelease, filmYears, setReleaseYear, groupFor, numberingFor, listDrafts, getDraft, rejectDraft, listGroups, createGroup, deleteGroup, setVerification, approveDraft, listLists, withdrawList, restoreList, aliasLookup };
+  return { worksToCheck, countWorksToCheck, saveRelease, saveSeasons, seriesSeasons, setSeasonYear, filmYears, setReleaseYear, groupFor, numberingFor, listDrafts, getDraft, rejectDraft, listGroups, createGroup, deleteGroup, setVerification, approveDraft, listLists, withdrawList, restoreList, aliasLookup };
 }
